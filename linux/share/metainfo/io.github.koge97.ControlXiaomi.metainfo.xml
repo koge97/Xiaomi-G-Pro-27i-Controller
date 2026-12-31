@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.koge97.ControlXiaomi</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Xiaomi G Pro 27i Controller</name>
+  <name xml:lang="es">Control Xiaomi G Pro 27i</name>
+  <summary>Control the monitor from the desktop</summary>
+  <summary xml:lang="es">Controla el monitor desde el escritorio</summary>
+  <developer id="io.github.koge97"><name>Koge</name></developer>
+  <description>
+    <p>Brightness, contrast, local dimming and input of the Xiaomi G Pro 27i, without its joystick. It can keep one local dimming level for SDR and another for HDR.</p>
+    <p xml:lang="es">Brillo, contraste, local dimming y entrada del Xiaomi G Pro 27i, sin usar su joystick. Puede mantener un nivel de local dimming para SDR y otro para HDR.</p>
+    <p>Unofficial program, not affiliated with Xiaomi.</p>
+    <p xml:lang="es">Programa no oficial, sin relación con Xiaomi.</p>
+  </description>
+  <launchable type="desktop-id">io.github.koge97.ControlXiaomi.desktop</launchable>
+  <url type="homepage">https://github.com/koge97/Xiaomi-G-Pro-27i-Controller</url>
+  <url type="bugtracker">https://github.com/koge97/Xiaomi-G-Pro-27i-Controller/issues</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.8.0" date="2026-12-31"/>
+  </releases>
+</component>

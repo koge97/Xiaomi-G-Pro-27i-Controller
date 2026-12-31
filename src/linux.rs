@@ -1,13 +1,13 @@
 //! What the program needs from Linux: the graphics card's I2C buses, `/dev/i2c-*`.
 //! Not tested on a real monitor.
-use crate::fail::{fail, Res, NOT_FOUND};
+use crate::fail::{fail, Res, NOT_FOUND, NO_ACCESS};
 use crate::lang::tr;
 use crate::monitor::{Link, Memory};
 use crate::protocol::edid_product;
 use std::fs::{File, OpenOptions};
 use std::os::fd::AsRawFd;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::atomic::{AtomicI8, Ordering::Relaxed};
 
 extern "C" {
     fn ioctl(fd: i32, request: usize, arg: *mut Transfer) -> i32;
@@ -66,6 +66,10 @@ fn is_video(name: &str) -> bool {
 }
 
 pub fn ports() -> Res<Vec<Port>> {
+    #[cfg(feature = "demo")]
+    if let Ok(n) = std::env::var("CONTROL_XIAOMI_DEMO") {
+        return demo(n.parse().unwrap_or(1));
+    }
     let mut numbers: Vec<u32> = std::fs::read_dir("/sys/class/i2c-dev").into_iter().flatten().flatten()
         .filter_map(|e| e.file_name().to_str()?.strip_prefix("i2c-")?.parse().ok()).collect();
     numbers.sort();
@@ -90,7 +94,7 @@ pub fn ports() -> Res<Vec<Port>> {
         }
     }
     if ports.is_empty() {
-        return fail(NOT_FOUND, if denied {
+        return fail(if denied { NO_ACCESS } else { NOT_FOUND }, if denied {
             tr("No permission to use /dev/i2c-*. Run it with sudo or join the i2c group.", "Sin permiso para usar /dev/i2c-*. Ejecútalo con sudo o únete al grupo i2c.")
         } else {
             tr("Xiaomi G Pro 27i not found. Check that it is on, and load the driver with: sudo modprobe i2c-dev",
@@ -100,15 +104,32 @@ pub fn ports() -> Res<Vec<Port>> {
     Ok(ports)
 }
 
-/// Linux has no common way to know: the user says it with `--hdr`.
-static HDR: AtomicBool = AtomicBool::new(false);
+/// Simulated monitors, to work on the interface without a real one.
+#[cfg(feature = "demo")]
+fn demo(n: u32) -> Res<Vec<Port>> {
+    if n == 0 {
+        return fail(NOT_FOUND, tr("Xiaomi G Pro 27i not found.", "No se encontró el Xiaomi G Pro 27i."));
+    }
+    let link = || Box::new(crate::monitor::tests::Sim::new());
+    Ok((1..=n).map(|key| Port { key, product: 0x27B2, gpu: "Demo", place: [0; 3], link: link() }).collect())
+}
+
+/// There is no common way to know. The GNOME app asks the desktop; on the command line, `--hdr` says so.
+static HDR: AtomicI8 = AtomicI8::new(-1);
 
 pub fn assume_hdr() {
-    HDR.store(true, Relaxed);
+    know_hdr(Some(true));
+}
+
+pub fn know_hdr(on: Option<bool>) {
+    HDR.store(on.map_or(-1, |on| on as i8), Relaxed);
 }
 
 pub fn is_hdr(_: u32) -> Option<bool> {
-    HDR.load(Relaxed).then_some(true)
+    match HDR.load(Relaxed) {
+        -1 => None,
+        v => Some(v == 1),
+    }
 }
 
 pub fn set_hdr(_: u32, _: bool) -> Res<()> {
@@ -151,11 +172,30 @@ impl Lock {
     }
 }
 
-pub fn read_setting(_: &str) -> Option<u32> {
-    None
+/// `~/.config`, or wherever the user keeps it.
+pub fn config_dir() -> Option<PathBuf> {
+    let set = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).filter(|p| p.is_absolute());
+    set.or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".config")))
 }
 
-pub fn write_setting(_: &str, _: u32) {}
+fn settings() -> Option<PathBuf> {
+    Some(config_dir()?.join("control-xiaomi/settings"))
+}
+
+/// One `Name=number` per line.
+pub fn read_setting(name: &str) -> Option<u32> {
+    let text = std::fs::read_to_string(settings()?).ok()?;
+    text.lines().find_map(|l| l.strip_prefix(name)?.strip_prefix('=')?.trim().parse().ok())
+}
+
+pub fn write_setting(name: &str, v: u32) {
+    let Some(path) = settings() else { return };
+    let old = std::fs::read_to_string(&path).unwrap_or_default();
+    let mut text: String = old.lines().filter(|l| l.split('=').next() != Some(name)).map(|l| format!("{l}\n")).collect();
+    text += &format!("{name}={v}\n");
+    let _ = path.parent().map(std::fs::create_dir_all);
+    let _ = std::fs::write(path, text);
+}
 
 pub fn system() -> String {
     format!("Linux {}", std::fs::read_to_string("/proc/sys/kernel/osrelease").unwrap_or_default().trim())

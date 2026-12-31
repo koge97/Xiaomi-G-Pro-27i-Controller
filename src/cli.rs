@@ -24,7 +24,8 @@ const HELP: &str = "Usage: control-xiaomi [command]
 With several monitors, prefix \"monitor N\" (1 = leftmost):
   control-xiaomi monitor 2 brightness 60
 Exit codes: 0 done, 1 error, 2 wrong command, 10 monitor not found, 11 no answer,
-  12 change not accepted, 13 unknown firmware, 14 change left halfway
+  12 change not accepted, 13 unknown firmware, 14 change left halfway,
+  15 no permission (Linux)
 Commands also work in Spanish: estado, brillo, contraste, entrada...";
 
 const HELP_ES: &str = "Uso: control-xiaomi [orden]
@@ -41,7 +42,8 @@ const HELP_ES: &str = "Uso: control-xiaomi [orden]
 Con varios monitores, antepone \"monitor N\" (1 = el de más a la izquierda):
   control-xiaomi monitor 2 brillo 60
 Códigos de salida: 0 hecho, 1 error, 2 orden incorrecta, 10 sin monitor, 11 sin respuesta,
-  12 cambio no aceptado, 13 firmware desconocido, 14 cambio a medias
+  12 cambio no aceptado, 13 firmware desconocido, 14 cambio a medias,
+  15 sin permiso (Linux)
 Las órdenes también funcionan en inglés: status, brightness, contrast, input...";
 
 fn help() -> String {

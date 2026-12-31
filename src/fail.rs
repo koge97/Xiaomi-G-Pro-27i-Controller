@@ -7,6 +7,8 @@ pub const NO_ANSWER: u8 = 11;
 pub const REJECTED: u8 = 12;
 pub const LOCKED: u8 = 13;
 pub const PARTIAL: u8 = 14;
+#[cfg_attr(windows, allow(dead_code))]
+pub const NO_ACCESS: u8 = 15;
 
 #[derive(Clone, Debug)]
 pub struct Fail {

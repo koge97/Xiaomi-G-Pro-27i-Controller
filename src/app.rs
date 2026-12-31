@@ -1,7 +1,7 @@
 //! Window, tray icon and quick panel.
 use crate::fail::{Res, NOT_FOUND};
 use crate::hotkeys::{self, Action};
-use crate::hub::{self, Hub, Job, Task};
+use crate::hub::{self, compact, Hub, Job, Task};
 use crate::lang::{self, tr};
 use crate::monitor::Status;
 use crate::protocol::Level;
@@ -32,12 +32,6 @@ fn common_level(all: &[Option<Status>]) -> i32 {
     let mut levels = all.iter().flatten().map(|s| level_index(s.level));
     let first = levels.next().unwrap_or(-1);
     if levels.all(|l| l == first) { first } else { -1 }
-}
-
-/// Of several queued changes of the same kind for one monitor, only the last matters.
-fn compact(tasks: Vec<Task>) -> Vec<Task> {
-    let kind = |t: &Task| (t.0, std::mem::discriminant(&t.1));
-    (0..tasks.len()).filter(|&i| !tasks[i + 1..].iter().any(|t| kind(t) == kind(&tasks[i]))).map(|i| tasks[i]).collect()
 }
 
 /// Follows our monitors: HDR changes, whoever made them, and monitors that come back.
@@ -444,8 +438,14 @@ pub fn run(tray_only: bool) -> Result<(), slint::PlatformError> {
                 t(*k, Job::Restore);
             }
         };
-        let r = restore.clone();
+        let (r, v) = (restore.clone(), views.clone());
         m.on_choose_keep(move |on| {
+            if let (true, Some(a)) = (on, v.0.upgrade()) {
+                let m = a.global::<Monitor>();
+                if m.get_connected() && m.get_dimming() >= 0 {
+                    hub::start_keeping(m.get_hdr(), Level::from_index(m.get_dimming()));
+                }
+            }
             hub::set_keeps(on);
             r();
         });
@@ -612,14 +612,5 @@ mod tests {
         assert_eq!(common_level(&[s(Level::High), None]), 3);
         assert_eq!(common_level(&[s(Level::High), s(Level::Off)]), -1);
         assert_eq!(common_level(&[]), -1);
-    }
-
-    #[test]
-    fn queue() {
-        use Job::*;
-        assert_eq!(
-            compact(vec![(1, Brightness(1)), (1, Contrast(5)), (2, Brightness(9)), (1, Brightness(2)), (1, Refresh), (1, Brightness(3))]),
-            [(1, Contrast(5)), (2, Brightness(9)), (1, Refresh), (1, Brightness(3))]
-        );
     }
 }

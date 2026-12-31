@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Xiaomi G Pro 27i Controller
+Name[es]=Control Xiaomi G Pro 27i
+Comment=Brightness, contrast, local dimming and input of the monitor
+Comment[es]=Brillo, contraste, local dimming y entrada del monitor
+Exec=control-xiaomi
+Icon=io.github.koge97.ControlXiaomi
+Terminal=false
+Categories=GTK;GNOME;Settings;HardwareSettings;
+Keywords=monitor;brightness;dimming;brillo;pantalla;
+StartupNotify=true

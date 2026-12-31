@@ -30,6 +30,12 @@ pub type Task = (u32, Job);
 /// Time the monitor takes to answer again after switching between SDR and HDR.
 pub const SETTLE: Duration = Duration::from_millis(2500);
 
+/// Of several queued changes of the same kind for one monitor, only the last matters.
+pub fn compact(tasks: Vec<Task>) -> Vec<Task> {
+    let kind = |t: &Task| (t.0, std::mem::discriminant(&t.1));
+    (0..tasks.len()).filter(|&i| !tasks[i + 1..].iter().any(|t| kind(t) == kind(&tasks[i]))).map(|i| tasks[i]).collect()
+}
+
 /// "Keep the level" option, and the level kept for each mode.
 pub fn keeps() -> bool {
     os::read_setting("KeepLevel").or_else(|| os::read_setting("AutoDimming")) == Some(1)
@@ -50,6 +56,14 @@ pub fn kept(hdr: bool) -> Level {
 
 pub fn keep(hdr: bool, level: Level) {
     os::write_setting(setting(hdr), level as u32);
+}
+
+/// Turning the option on must not change what is on screen: the current level becomes the kept one.
+/// Except Off in HDR, which is just how the monitor starts.
+pub fn start_keeping(hdr: bool, now: Level) {
+    if !(hdr && now == Level::Off) {
+        keep(hdr, now);
+    }
 }
 
 struct Unit {
@@ -234,4 +248,18 @@ pub fn quote(s: &str) -> String {
         }
     }
     out + "\""
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn queue() {
+        use Job::*;
+        assert_eq!(
+            compact(vec![(1, Brightness(1)), (1, Contrast(5)), (2, Brightness(9)), (1, Brightness(2)), (1, Refresh), (1, Brightness(3))]),
+            [(1, Contrast(5)), (2, Brightness(9)), (1, Refresh), (1, Brightness(3))]
+        );
+    }
 }

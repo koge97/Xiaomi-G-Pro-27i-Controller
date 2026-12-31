@@ -92,7 +92,9 @@ Every command also works in Spanish (`estado`, `brillo`, `contraste`, `local alt
 
 `status` and `probe` accept `--json`. Exit codes: 0 done, 1 error, 2 wrong command, 10 monitor not found, 11 no answer, 12 change not accepted, 13 unknown firmware, 14 change left halfway. PowerShell does not wait for window programs unless you use their output: `control-xiaomi status | Out-Host; $LASTEXITCODE`.
 
-**Linux:** load the I2C driver with `sudo modprobe i2c-dev` and run the program with `sudo`, or give your user access to `/dev/i2c-*`. Add `--hdr` if the monitor is showing HDR. There is no window or tray icon: for that, see [xiaomi-gpro27i-local-dimming](https://github.com/abdull935/xiaomi-gpro27i-local-dimming).
+**Linux:** load the I2C driver with `sudo modprobe i2c-dev` and run the program with `sudo`, or give your user access to `/dev/i2c-*`. Add `--hdr` if the monitor is showing HDR.
+
+**GNOME app (in development):** a native window made with GTK 4 and libadwaita, with a tray icon, for Ubuntu 26.04 or later. It has only been tried with a simulated monitor so far. `sh linux/deb.sh` builds the package, which also sets the permissions, so it does not need `sudo` to run.
 
 **Good to know**
 
@@ -131,7 +133,8 @@ cargo build --release
 | `src/hub.rs`, `src/cli.rs` | Several monitors, the kept level and the command line |
 | `src/gpu/` | NVIDIA, AMD and Intel drivers |
 | `src/win.rs`, `src/linux.rs`, `src/display.rs` | What each system does its own way; displays and HDR |
-| `src/app.rs` | Window, tray icon and quick panel |
+| `src/app.rs` | Window, tray icon and quick panel (Windows) |
+| `src/gnome.rs`, `linux/` | GNOME app and Debian package |
 | `src/flyout.rs`, `src/shell.rs`, `src/hotkeys.rs` | Quick panel, Windows integration and shortcuts |
 | `src/lang.rs` | Language selection |
 | `ui/app.slint` | Interface |

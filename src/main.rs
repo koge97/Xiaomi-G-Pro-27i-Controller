@@ -19,6 +19,8 @@ mod app;
 mod display;
 #[cfg(windows)]
 mod flyout;
+#[cfg(all(target_os = "linux", feature = "gnome"))]
+mod gnome;
 #[cfg(windows)]
 mod gpu;
 #[cfg(windows)]
@@ -40,6 +42,10 @@ fn main() {
             return;
         }
         os::attach_console();
+    }
+    #[cfg(all(target_os = "linux", feature = "gnome"))]
+    if args.is_empty() || args == ["--tray"] || args == ["--bandeja"] {
+        std::process::exit(gnome::run(!args.is_empty()));
     }
     std::process::exit(cli::main(&args));
 }

@@ -1,6 +1,6 @@
 [package]
 name = "control-xiaomi"
-version = "0.7.0"
+version = "0.8.0"
 authors = ["Koge"]
 repository = "https://github.com/koge97/Xiaomi-G-Pro-27i-Controller"
 edition = "2021"
@@ -10,6 +10,17 @@ description = "Controls the Xiaomi G Pro 27i monitor over DDC/CI"
 [target.'cfg(windows)'.dependencies]
 slint = { version = "1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-femtovg", "accessibility", "system-tray", "raw-window-handle-06"] }
 raw-window-handle = "0.6"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = { package = "gtk4", version = "0.11", features = ["v4_18"], optional = true }
+adw = { package = "libadwaita", version = "0.9", features = ["v1_7"], optional = true }
+ksni = { version = "0.3", default-features = false, features = ["blocking", "async-io"], optional = true }
+
+[features]
+# Window and tray icon for GNOME. Without it, Linux only gets the command line.
+gnome = ["dep:gtk", "dep:adw", "dep:ksni"]
+# Simulated monitors with CONTROL_XIAOMI_DEMO=1, to work on the interface without a real one.
+demo = []
 
 [build-dependencies]
 slint-build = "1"

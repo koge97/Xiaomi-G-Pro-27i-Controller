@@ -355,7 +355,7 @@ impl Monitor {
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "demo"))]
 pub mod tests {
     use super::*;
     use std::cell::RefCell;
