@@ -73,7 +73,7 @@ const en = {
   compat: {
     label: 'What has been tested',
     head: ['', 'Tested', 'Experimental'],
-    rows: [['Monitor', 'Xiaomi G Pro 27i', 'Redmi G Pro 27'], ['System', 'Windows 11, macOS 27', 'Windows 10, macOS 26, Linux'], ['Graphics', 'NVIDIA, Apple M5', 'AMD, Intel, other Apple Silicon'], ['Several monitors', '', 'Only simulated']],
+    rows: [['Monitor', 'Xiaomi G Pro 27i', 'Redmi G Pro 27'], ['System', 'Windows 11, macOS 27', 'Windows 10, macOS 26, Linux'], ['Graphics', 'NVIDIA, Apple M5', 'AMD, Intel, other Apple Silicon'], ['Several monitors', 'Windows and macOS, reported by users', 'Linux']],
   },
   dl: {
     h2: 'Download', ver: 'Version', free: 'Free and open source, GPL 3.0',
@@ -159,7 +159,7 @@ const es: typeof en = {
   compat: {
     label: 'Qué está probado',
     head: ['', 'Probado', 'Experimental'],
-    rows: [['Monitor', 'Xiaomi G Pro 27i', 'Redmi G Pro 27'], ['Sistema', 'Windows 11, macOS 27', 'Windows 10, macOS 26, Linux'], ['Gráfica', 'NVIDIA, Apple M5', 'AMD, Intel, otros Apple Silicon'], ['Varios monitores', '', 'Solo simulado']],
+    rows: [['Monitor', 'Xiaomi G Pro 27i', 'Redmi G Pro 27'], ['Sistema', 'Windows 11, macOS 27', 'Windows 10, macOS 26, Linux'], ['Gráfica', 'NVIDIA, Apple M5', 'AMD, Intel, otros Apple Silicon'], ['Varios monitores', 'Windows y macOS, según usuarios', 'Linux']],
   },
   dl: {
     h2: 'Descargar', ver: 'Versión', free: 'Gratuita y de código abierto, GPL 3.0',

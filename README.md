@@ -127,7 +127,7 @@ Every command also works in Spanish (`estado`, `brillo`, `contraste`, `local alt
 - It reads every local dimming, brightness and contrast change back. If a local dimming change fails halfway, it tries to restore the previous state.
 - It never connects to the internet on its own. *Check for updates* asks GitHub for the latest version number, only when you click it.
 
-It has been tested on a single unit, a Xiaomi G Pro 27i on an NVIDIA card with Windows 11 and on an M5 Mac with macOS 27. Support for several monitors was only tested by simulating the second one. There is no warranty: use it at your own risk.
+It has been tested on a Xiaomi G Pro 27i, on an NVIDIA card with Windows 11 and on an M5 Mac with macOS 27. Users have reported that several monitors work on Windows and on the Mac; on Linux that was only tested by simulating them. There is no warranty: use it at your own risk.
 
 ## Firmware analysis
 
