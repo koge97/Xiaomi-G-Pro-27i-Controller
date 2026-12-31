@@ -2,6 +2,7 @@ export type Lang = 'en' | 'es';
 const en = {
   title: 'Xiaomi G Pro 27i Controller: local dimming from your PC or Mac',
   desc: 'Free app for the Xiaomi G Pro 27i: local dimming, brightness, contrast, HDR and input from Windows, macOS and GNOME.',
+  share: ['Your Xiaomi G Pro 27i, one click away', 'Local dimming, brightness, contrast, HDR and input from Windows, macOS and Linux. Free and open source.'],
   skip: 'Skip to content',
   nav: { app: 'The app', firmware: 'Firmware', download: 'Download', other: 'Español', menu: 'Menu', otherLabel: 'Ver esta página en español' },
   hero: {
@@ -88,6 +89,7 @@ const en = {
 const es: typeof en = {
   title: 'Xiaomi G Pro 27i Controller: local dimming desde tu PC o Mac',
   desc: 'App gratuita para el Xiaomi G Pro 27i: local dimming, brillo, contraste, HDR y entrada desde Windows, macOS y GNOME.',
+  share: ['Control del Xiaomi G Pro 27i, a un clic', 'Local dimming, brillo, contraste, HDR y entrada desde Windows, macOS y Linux. Gratis y de código abierto.'],
   skip: 'Saltar al contenido',
   nav: { app: 'La app', firmware: 'Firmware', download: 'Descargar', other: 'English', menu: 'Menú', otherLabel: 'View this page in English' },
   hero: {
