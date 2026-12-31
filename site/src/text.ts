@@ -72,7 +72,7 @@ const en = {
     alt: ['Picture mode', 'Local dimming', 'Game mode', 'Response time', 'Color space', 'Back light effects', 'Input', 'Menu rotation'],
   },
   compat: {
-    label: 'What has been tested',
+    h2: 'Compatibility',
     head: ['', 'Tested', 'Experimental'],
     rows: [['Monitor', 'Xiaomi G Pro 27i', 'Redmi G Pro 27'], ['System', 'Windows 11, macOS 27', 'Windows 10, macOS 26, Linux'], ['Graphics', 'NVIDIA, Apple M5', 'AMD, Intel, other Apple Silicon'], ['Several monitors', 'Windows and macOS, reported by users', 'Linux']],
   },
@@ -159,7 +159,7 @@ const es: typeof en = {
     alt: ['Modo de imagen', 'Local dimming', 'Modo juego', 'Tiempo de respuesta', 'Espacio de color', 'Efectos de la luz trasera', 'Entrada', 'Rotación del menú'],
   },
   compat: {
-    label: 'Qué está probado',
+    h2: 'Compatibilidad',
     head: ['', 'Probado', 'Experimental'],
     rows: [['Monitor', 'Xiaomi G Pro 27i', 'Redmi G Pro 27'], ['Sistema', 'Windows 11, macOS 27', 'Windows 10, macOS 26, Linux'], ['Gráfica', 'NVIDIA, Apple M5', 'AMD, Intel, otros Apple Silicon'], ['Varios monitores', 'Windows y macOS, según usuarios', 'Linux']],
   },

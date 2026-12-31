@@ -161,8 +161,9 @@ const files = [['setup', 'win'], ['mac', 'mac'], ['deb', 'linux'], ['portable', 
         </div>
       </section>
 
-      <section class="wrap compat" aria-label={t.compat.label}>
-          <table>
+      <section class="wrap compat">
+          <h2>{t.compat.h2}</h2>
+          <table aria-label={t.compat.h2}>
             <thead><tr>{t.compat.head.map((h) => (h ? <th scope="col">{h}</th> : <td></td>))}</tr></thead>
             <tbody>{t.compat.rows.map(([a, b, c]) => <tr><th scope="row">{a}</th><td>{b || '—'}</td><td>{c}</td></tr>)}</tbody>
           </table>
