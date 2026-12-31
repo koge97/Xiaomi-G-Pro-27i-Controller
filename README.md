@@ -7,7 +7,7 @@
 
 Brightness, contrast, **local dimming**, HDR and input, without reaching for the joystick behind the monitor.
 
-[**Download**](https://github.com/koge97/Xiaomi-G-Pro-27i-Controller/releases/latest) · [Firmware analysis](docs/firmware/README.md)
+[**Download**](https://github.com/koge97/Xiaomi-G-Pro-27i-Controller/releases/latest) · [Website](https://koge97.github.io/Xiaomi-G-Pro-27i-Controller/) · [Firmware analysis](docs/firmware/README.md)
 
 <img src="docs/img/window.png" width="760" alt="Main window on the desktop">
 </div>
@@ -159,6 +159,7 @@ cargo build --release
 | `src/flyout.rs`, `src/shell.rs`, `src/hotkeys.rs` | Quick panel, Windows integration and shortcuts |
 | `src/lang.rs` | Language selection |
 | `ui/app.slint` | Interface |
+| `site/` | Website, made with Astro: `npm ci && npm run dev` |
 | `tools/xiaomi_dump.py` | Read-only flash dumper for Linux, separate from the app |
 
 ## Licence

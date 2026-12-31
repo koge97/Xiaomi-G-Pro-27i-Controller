@@ -1,0 +1,210 @@
+---
+import '@fontsource-variable/archivo/wdth.css';
+import '../styles/global.css';
+import { Image, getImage } from 'astro:assets';
+import { text, type Lang } from '../text';
+import { release as r, REPO } from '../release';
+import Rear from './Rear.astro';
+const { lang } = Astro.props as { lang: Lang };
+const t = text[lang];
+const all = import.meta.glob<{ default: ImageMetadata }>('../img/*.png', { eager: true });
+const img = (n: string) => (all[`../img/${n}.png`] ?? all[`../img/${n}-${lang}.png`]).default;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const other = lang === 'en' ? base + 'es/' : base;
+const abs = (p: string) => new URL(p, Astro.site).href;
+const og = await getImage({ src: img('win-window'), format: 'jpg', width: 1060 });
+const get = [['win', r.setup.url], ['mac', r.mac.url], ['linux', r.deb.url], ['any', '#download']] as const;
+const osd = ['osd-main', 'osd-dimming', 'osd-light', 'osd-joystick', 'osd-notice', 'osd-factory'];
+const files = [['setup', 'win'], ['mac', 'mac'], ['deb', 'linux'], ['portable', ''], ['cli', '']] as const;
+---
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{t.title}</title>
+    <meta name="description" content={t.desc} />
+    <meta name="theme-color" content="#06080b" />
+    <link rel="icon" type="image/png" href={base + 'icon.png'} />
+    <link rel="canonical" href={abs(lang === 'en' ? base : base + 'es/')} />
+    <link rel="alternate" hreflang="en" href={abs(base)} />
+    <link rel="alternate" hreflang="es" href={abs(base + 'es/')} />
+    <link rel="alternate" hreflang="x-default" href={abs(base)} />
+    <meta property="og:title" content={t.title} />
+    <meta property="og:description" content={t.desc} />
+    <meta property="og:image" content={abs(og.src)} />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script is:inline>
+      (() => {
+        const u = navigator.userAgent, d = document.documentElement;
+        const phone = /Android|iPhone|iPad/.test(u) || (/Mac/.test(u) && navigator.maxTouchPoints > 1);
+        d.dataset.os = phone ? 'any' : /Windows/.test(u) ? 'win' : /Mac/.test(u) ? 'mac' : /Linux/.test(u) ? 'linux' : 'any';
+        d.classList.add('js');
+      })();
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#app">{t.skip}</a>
+    <header class="hero">
+      <div class="stage">
+        <div class="stand" aria-hidden="true"><i></i><b></b></div>
+        <div class="screen" id="screen">
+          <canvas aria-hidden="true"></canvas>
+          <nav>
+            <span class="brand"><img src={base + 'icon.png'} width="30" height="30" alt="" />G Pro 27i Controller</span>
+            <a class="opt" href="#app">{t.nav.app}</a>
+            <a class="opt" href="#firmware">{t.nav.firmware}</a>
+            <a class="opt" href={REPO}>GitHub</a>
+            <a href={other} hreflang={lang === 'en' ? 'es' : 'en'} lang={lang === 'en' ? 'es' : 'en'} aria-label={t.nav.otherLabel}>{t.nav.other}</a>
+          </nav>
+          <div class="say">
+            <h1>{t.hero.h1.map((l) => <span data-lit="1">{l}{' '}</span>)}</h1>
+            <p data-lit=".3">{t.hero.p}</p>
+            <div class="cta">
+              {get.map(([os, url]) => <a class={`btn os-${os}`} href={url} data-lit=".8">{t.hero.get[os]}</a>)}
+              <a class="more os-link" href="#download">{t.hero.all}</a>
+            </div>
+          </div>
+          <div class="osd">
+            <fieldset>
+              <legend>{t.hero.level}</legend>
+              <div class="seg">
+                {t.hero.levels.map((l, i) => <label><input type="radio" name="level" value={i} checked={i === 3} /><span>{l}</span></label>)}
+              </div>
+            </fieldset>
+            <label class="check"><input type="checkbox" name="zones" /><span>{t.hero.zones}</span></label>
+            <p>{t.hero.hint}</p>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section id="app" class="wrap intro">
+        <h2>{t.app.h2}</h2>
+        <p class="lead">{t.app.p}</p>
+      </section>
+      <section class="decks">
+        <article class="deck win">
+          <div class="txt">
+            <p class="tag"><strong>{t.app.win.name}</strong> {t.app.win.tag}</p>
+            <h3>{t.app.win.h3}</h3><p>{t.app.win.p}</p>
+            <ul>{t.app.win.li.map((x) => <li>{x}</li>)}</ul>
+          </div>
+          <div class="pics">
+            <Image class="a" src={img('win-window')} alt={t.app.win.alt[0]} widths={[530, 800, 1060]} sizes="(max-width: 900px) 92vw, 640px" />
+            <Image class="b" src={img('win-panel')} alt={t.app.win.alt[1]} widths={[400, 800]} sizes="(max-width: 900px) 55vw, 340px" />
+          </div>
+        </article>
+        <article class="deck mac">
+          <div class="txt">
+            <p class="tag"><strong>{t.app.mac.name}</strong> {t.app.mac.tag}</p>
+            <h3>{t.app.mac.h3}</h3><p>{t.app.mac.p}</p>
+            <ul>{t.app.mac.li.map((x) => <li>{x}</li>)}</ul>
+          </div>
+          <div class="pics">
+            <Image class="a" src={img('mac-window')} alt={t.app.mac.alt[0]} widths={[530, 840]} sizes="(max-width: 900px) 92vw, 600px" />
+            <Image class="b" src={img('mac-panel')} alt={t.app.mac.alt[1]} widths={[300, 408]} sizes="(max-width: 900px) 45vw, 270px" />
+          </div>
+        </article>
+        <article class="deck gnome">
+          <div class="txt">
+            <p class="tag"><strong>{t.app.gnome.name}</strong> {t.app.gnome.tag}</p>
+            <h3>{t.app.gnome.h3}</h3><p>{t.app.gnome.p}</p>
+            <ul>{t.app.gnome.li.map((x) => <li>{x}</li>)}</ul>
+          </div>
+          <div class="pics">
+            <Image class="a" src={img('gnome-window')} alt={t.app.gnome.alt[0]} widths={[300, 518]} sizes="(max-width: 900px) 48vw, 330px" />
+            <Image class="b" src={img('gnome-panel-dark')} alt={t.app.gnome.alt[2]} widths={[300, 430]} sizes="(max-width: 900px) 48vw, 330px" />
+          </div>
+        </article>
+      </section>
+
+      <section class="wrap keep">
+        <h2>{t.keep.h2}</h2>
+        <p class="lead">{t.keep.p}</p>
+        <ol>
+          {t.keep.s.map(([h, p], i) => <li class="rise"><div class={`mini m${i}`} aria-hidden="true"><i></i></div><h3>{h}</h3><p>{p}</p></li>)}
+        </ol>
+      </section>
+
+      <section class="wrap rest">
+        <h2>{t.more.h2}</h2>
+        <dl>{t.more.li.map(([a, b]) => <div class="rise"><dt>{a}</dt><dd>{b}</dd></div>)}</dl>
+      </section>
+
+      <section class="dark">
+        <div class="wrap cli">
+          <div><h2>{t.cli.h2}</h2><p class="lead">{t.cli.p}</p></div>
+          <div class="term" role="group" aria-label={t.cli.label}>
+            {t.cli.code.map(([a, b], i) => <p style={`--i:${i}`}><code><span aria-hidden="true">&gt; </span>{a}</code>{b && <samp>{b}</samp>}</p>)}
+          </div>
+        </div>
+        <div id="firmware" class="wrap fw">
+          <h2>{t.fw.h2}</h2>
+          <p class="lead">{t.fw.p}</p>
+          <p class="links"><a href={`${REPO}/blob/main/docs/firmware/README.md`}>{t.fw.link}</a><a href={`${REPO}/blob/main/docs/firmware/OSD-SCREENS.md`}>{t.fw.screens}</a></p>
+        </div>
+        <div class="reel" tabindex="0" role="region" aria-label={t.fw.cap}>
+          {osd.map((o, i) => <Image src={img(o)} alt={t.fw.alt[i]} format="webp" quality={90} draggable="false" />)}
+        </div>
+        <div class="wrap">
+          <p class="cap">{t.fw.cap}</p>
+          <dl class="finds">{t.fw.li.map(([a, b]) => <div><dt>{a}</dt><dd>{b}</dd></div>)}</dl>
+        </div>
+      </section>
+
+      <section class="wrap compat">
+        <Rear label={t.compat.ring} />
+        <div>
+          <h2>{t.compat.h2}</h2>
+          <p class="lead">{t.compat.p}</p>
+          <table>
+            <thead><tr>{t.compat.head.map((h) => (h ? <th scope="col">{h}</th> : <td></td>))}</tr></thead>
+            <tbody>{t.compat.rows.map(([a, b, c]) => <tr><th scope="row">{a}</th><td>{b || '—'}</td><td>{c}</td></tr>)}</tbody>
+          </table>
+          <p class="note">{t.compat.note}</p>
+        </div>
+      </section>
+
+      <section id="download" class="wrap dl">
+        <h2>{t.dl.h2}</h2>
+        <p class="lead">{t.dl.ver} {r.version}. {t.dl.free}.</p>
+        <ul class="files">
+          {files.map(([k, os]) => (
+            <li class={os && `f-${os}`}><a href={r[k].url}>
+              <span class="n">{t.dl.items[k][0]}{os && <em>{t.dl.rec}</em>}</span>
+              <span class="d">{t.dl.items[k][1]}</span>
+              <span class="s">{r[k].size}</span>
+              <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2" /></svg>
+            </a></li>
+          ))}
+        </ul>
+        <p class="links"><a href={r.sums.url}>{t.dl.sums}</a><a href={`${REPO}/releases/latest`}>{t.dl.notes}</a></p>
+        <h3>{t.dl.warn}</h3>
+        <dl class="first">{t.dl.w.map(([a, b]) => <div><dt>{a}</dt><dd>{b}</dd></div>)}</dl>
+      </section>
+    </main>
+    <footer>
+      <div class="wrap">
+        <p>{t.foot.by} <a href="https://github.com/koge97">Koge</a></p>
+        <p class="links"><a href={REPO}>{t.foot.code}</a><a href={`${REPO}/issues`}>{t.foot.issue}</a></p>
+        <p class="legal">{t.foot.legal}</p>
+      </div>
+    </footer>
+    <script>
+      import { start } from '../scripts/zones';
+      start(document.getElementById('screen')!);
+      // the terminal types its lines when it comes into view
+      const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('on'); io.unobserve(e.target); } }), { threshold: 0.4 });
+      document.querySelectorAll('.term').forEach((e) => io.observe(e));
+      // drag the strip of screens with the mouse
+      const reel = document.querySelector<HTMLElement>('.reel')!;
+      let from = 0, at = 0, down = false;
+      reel.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') return; down = true; from = e.clientX; at = reel.scrollLeft; reel.setPointerCapture(e.pointerId); reel.classList.add('drag'); });
+      reel.addEventListener('pointermove', (e) => { if (down) reel.scrollLeft = at - (e.clientX - from); });
+      for (const n of ['pointerup', 'pointercancel']) reel.addEventListener(n, () => { down = false; reel.classList.remove('drag'); });
+    </script>
+  </body>
+</html>
