@@ -124,7 +124,7 @@ private func several(started: Date) {
         print(what, each, "problem", e.problem ?? "-")
     }
     Task { @MainActor in
-        await idle(); say("start after \(String(format: "%.1f", Date().timeIntervalSince(started))) s, keeps \(e.keeps) SDR \(e.keptSdr) HDR \(e.keptHdr):")
+        await idle(); say("start after \(String(format: "%.1f", Date().timeIntervalSince(started))) s, keeps \(e.keeps) SDR \(e.keptSdr) HDR \(e.keptHdr), panel for all \(e.panelAll):")
         if ProcessInfo.processInfo.environment["XC_MULTI"] == "again" { return NSApp.terminate(nil) }
         let second = e.now?.monitors.last?.key ?? 0
         e.askAll(.level, 3); await idle(); say("all high")
@@ -139,7 +139,7 @@ private func several(started: Date) {
         e.askAll(.hdr, 0); await idle(); say("all in SDR")
         for dark in [false, true] {
             NSApp.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-            for all in [false, true] {
+            for all in [true, false] {
                 e.setPanelAll(all)
                 MenuBar.shared.toggle(); await idle()
                 await shoot(MenuBar.shared.panel, "multi-panel-\(all ? "all" : "one")\(dark ? "-dark" : "")")

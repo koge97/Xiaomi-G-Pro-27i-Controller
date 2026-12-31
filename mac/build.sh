@@ -17,7 +17,8 @@ SOURCES="mac/main.swift mac/Engine.swift mac/Controls.swift mac/Panel.swift mac/
 swiftc -O -whole-module-optimization -swift-version 5 -target arm64-apple-macos26.0 ${DEMO:+-D DEMO} -import-objc-header mac/core.h $SOURCES "$CORE" \
     -framework IOKit -framework CoreFoundation -framework CoreGraphics -framework ServiceManagement -o "$APP/Contents/MacOS/control-xiaomi"
 strip -x "$APP/Contents/MacOS/control-xiaomi"
-cp mac/app.icns "$APP/Contents/Resources/"
+cp mac/app.icns LICENSE "$APP/Contents/Resources/"
+cp -r licenses "$APP/Contents/Resources/" && rm -f "$APP/Contents/Resources/licenses/generate.py"
 cat > "$APP/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

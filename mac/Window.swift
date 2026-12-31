@@ -253,8 +253,8 @@ struct GeneralPage: View {
         }
         Section {
             Picker(selection: Binding(get: { engine.panelAll }, set: { engine.setPanelAll($0) })) {
-                Text(tr("The chosen monitor", "El monitor elegido")).tag(false)
                 Text(tr("All monitors at once", "Todos los monitores a la vez")).tag(true)
+                Text(tr("One at a time, with a selector", "Uno a la vez, con selector")).tag(false)
             } label: {
                 Text(tr("The menu bar panel controls", "El panel de la barra controla"))
                 Text(tr("With several Xiaomi connected.", "Con varios Xiaomi conectados."))

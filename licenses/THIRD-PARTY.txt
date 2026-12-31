@@ -122,9 +122,9 @@ gtk4-macros 0.11.5 — MIT — https://github.com/gtk-rs/gtk4-rs
 gtk4-sys 0.11.5 — MIT — https://github.com/gtk-rs/gtk4-rs
 half 2.7.1 — MIT OR Apache-2.0 — https://github.com/VoidStarKat/half-rs
 harfrust 0.12.0 — MIT — https://github.com/harfbuzz/harfrust
-hashbrown 0.16.1 — MIT OR Apache-2.0 — https://github.com/rust-lang/hashbrown
 hashbrown 0.14.5 — MIT OR Apache-2.0 — https://github.com/rust-lang/hashbrown
 hashbrown 0.17.2 — MIT OR Apache-2.0 — https://github.com/rust-lang/hashbrown
+hashbrown 0.16.1 — MIT OR Apache-2.0 — https://github.com/rust-lang/hashbrown
 heck 0.5.0 — MIT OR Apache-2.0 — https://github.com/withoutboats/heck
 hex 0.4.3 — MIT OR Apache-2.0 — https://github.com/KokaKiwi/rust-hex
 htmlparser 0.2.1 — MIT OR Apache-2.0 — https://github.com/jdrouet/htmlparser.git
@@ -183,8 +183,8 @@ lyon_path 1.0.19 — MIT OR Apache-2.0 — https://github.com/nical/lyon
 memchr 2.8.4 — Unlicense OR MIT — https://github.com/BurntSushi/memchr
 memmap2 0.9.12 — MIT OR Apache-2.0 — https://github.com/RazrFalcon/memmap2-rs
 memoffset 0.9.1 — MIT — https://github.com/Gilnaa/memoffset
-miniz_oxide 0.8.9 — MIT OR Zlib OR Apache-2.0 — https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide
 miniz_oxide 0.9.1 — MIT OR Zlib OR Apache-2.0 — https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide
+miniz_oxide 0.8.9 — MIT OR Zlib OR Apache-2.0 — https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide
 moxcms 0.8.2 — BSD-3-Clause OR Apache-2.0 — https://github.com/awxkee/moxcms.git
 muda 0.21.2 — Apache-2.0 OR MIT — https://github.com/tauri-apps/muda
 naga 30.0.2 — MIT OR Apache-2.0 — https://github.com/gfx-rs/wgpu
@@ -257,15 +257,15 @@ siphasher 1.0.6 — MIT OR Apache-2.0 — https://github.com/jedisct1/rust-sipha
 sirocco 0.4.3 — MIT OR Apache-2.0 — https://github.com/srijs/sirocco
 skia-bindings 0.157.0 — MIT — https://github.com/rust-skia/rust-skia
 skia-safe 0.157.0 — MIT — https://github.com/rust-skia/rust-skia
-skrifa 0.50.0 — MIT OR Apache-2.0 — https://github.com/googlefonts/fontations
 skrifa 0.44.0 — MIT OR Apache-2.0 — https://github.com/googlefonts/fontations
+skrifa 0.50.0 — MIT OR Apache-2.0 — https://github.com/googlefonts/fontations
 slab 0.4.12 — MIT — https://github.com/tokio-rs/slab
 slint 1.19.1 — GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR LicenseRef-Slint-Software-3.0 — https://github.com/slint-ui/slint
 slint-macros 1.19.1 — GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR LicenseRef-Slint-Software-3.0 — https://github.com/slint-ui/slint
 slotmap 1.1.1 — Zlib — https://github.com/orlp/slotmap
 smallvec 1.16.7 — MIT OR Apache-2.0 — https://github.com/smallvec/smallvec
-smol_str 0.3.7 — MIT OR Apache-2.0 — https://github.com/rust-lang/rust-analyzer/tree/master/lib/smol_str
 smol_str 0.2.2 — MIT OR Apache-2.0 — https://github.com/rust-analyzer/smol_str
+smol_str 0.3.7 — MIT OR Apache-2.0 — https://github.com/rust-lang/rust-analyzer/tree/master/lib/smol_str
 snafu 0.8.9 — MIT OR Apache-2.0 — https://github.com/shepmaster/snafu
 snafu-derive 0.8.9 — MIT OR Apache-2.0 — https://github.com/shepmaster/snafu
 softbuffer 0.4.8 — MIT OR Apache-2.0 — https://github.com/rust-windowing/softbuffer
@@ -334,8 +334,8 @@ windows-link 0.2.1 — MIT OR Apache-2.0 — https://github.com/microsoft/window
 windows-numerics 0.3.1 — MIT OR Apache-2.0 — https://github.com/microsoft/windows-rs
 windows-result 0.4.1 — MIT OR Apache-2.0 — https://github.com/microsoft/windows-rs
 windows-strings 0.5.1 — MIT OR Apache-2.0 — https://github.com/microsoft/windows-rs
-windows-sys 0.52.0 — MIT OR Apache-2.0 — https://github.com/microsoft/windows-rs
 windows-sys 0.61.2 — MIT OR Apache-2.0 — https://github.com/microsoft/windows-rs
+windows-sys 0.52.0 — MIT OR Apache-2.0 — https://github.com/microsoft/windows-rs
 windows-targets 0.52.6 — MIT OR Apache-2.0 — https://github.com/microsoft/windows-rs
 windows-threading 0.2.1 — MIT OR Apache-2.0 — https://github.com/microsoft/windows-rs
 windows_x86_64_gnu 0.52.6 — MIT OR Apache-2.0 — https://github.com/microsoft/windows-rs
@@ -639,8 +639,8 @@ serde_core 1.0.230 (LICENSE-MIT)
 serde_derive 1.0.230 (LICENSE-MIT)
 serde_json 1.0.158 (LICENSE-MIT)
 serde_repr 0.1.21 (LICENSE-MIT)
-smol_str 0.3.7 (LICENSE-MIT)
 smol_str 0.2.2 (LICENSE-MIT)
+smol_str 0.3.7 (LICENSE-MIT)
 spin_on 0.1.1 (LICENSE-MIT)
 syn 2.0.119 (LICENSE-MIT)
 syn 3.0.14 (LICENSE-MIT)
@@ -1363,8 +1363,8 @@ half 2.7.1 (LICENSE-APACHE)
 image 0.25.10 (LICENSE-APACHE)
 image-webp 0.2.5 (LICENSE-APACHE)
 linebender_resource_handle 0.1.1 (LICENSE-APACHE)
-miniz_oxide 0.8.9 (LICENSE-APACHE.md)
 miniz_oxide 0.9.1 (LICENSE-APACHE.md)
+miniz_oxide 0.8.9 (LICENSE-APACHE.md)
 naga 30.0.2 (LICENSE.APACHE)
 naga-types 30.0.2 (LICENSE.APACHE)
 pin-project 1.2.0 (LICENSE-APACHE)
@@ -1625,9 +1625,9 @@ form_urlencoded 1.2.3 (LICENSE-APACHE)
 futures-lite 2.7.0 (LICENSE-APACHE)
 gif 0.14.2 (LICENSE-APACHE)
 glow 0.18.0 (LICENSE-APACHE)
-hashbrown 0.16.1 (LICENSE-APACHE)
 hashbrown 0.14.5 (LICENSE-APACHE)
 hashbrown 0.17.2 (LICENSE-APACHE)
+hashbrown 0.16.1 (LICENSE-APACHE)
 heck 0.5.0 (LICENSE-APACHE)
 htmlparser 0.2.1 (LICENSE-APACHE)
 idna 1.1.0 (LICENSE-APACHE)
@@ -1665,8 +1665,8 @@ scopeguard 1.2.0 (LICENSE-APACHE)
 signal-hook-registry 1.4.9 (LICENSE-APACHE)
 simplecss 0.2.2 (LICENSE-APACHE)
 smallvec 1.16.7 (LICENSE-APACHE)
-smol_str 0.3.7 (LICENSE-APACHE)
 smol_str 0.2.2 (LICENSE-APACHE)
+smol_str 0.3.7 (LICENSE-APACHE)
 spin_on 0.1.1 (LICENSE-APACHE)
 stable_deref_trait 1.2.1 (LICENSE-APACHE)
 svgtypes 0.16.2 (LICENSE-APACHE)
@@ -5486,8 +5486,8 @@ the following restrictions:
 font-types 0.12.7 (LICENSE-APACHE)
 read-fonts 0.47.0 (LICENSE-APACHE)
 read-fonts 0.41.0 (LICENSE-APACHE)
-skrifa 0.50.0 (LICENSE-APACHE)
 skrifa 0.44.0 (LICENSE-APACHE)
+skrifa 0.50.0 (LICENSE-APACHE)
 ------------------------------------------------------------------------------
 Apache License
 
@@ -5561,8 +5561,8 @@ limitations under the License.
 font-types 0.12.7 (LICENSE-MIT)
 read-fonts 0.47.0 (LICENSE-MIT)
 read-fonts 0.41.0 (LICENSE-MIT)
-skrifa 0.50.0 (LICENSE-MIT)
 skrifa 0.44.0 (LICENSE-MIT)
+skrifa 0.50.0 (LICENSE-MIT)
 ------------------------------------------------------------------------------
 Copyright (c) 2019 Fontations Developers
 
@@ -6465,9 +6465,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-hashbrown 0.16.1 (LICENSE-MIT)
 hashbrown 0.14.5 (LICENSE-MIT)
 hashbrown 0.17.2 (LICENSE-MIT)
+hashbrown 0.16.1 (LICENSE-MIT)
 ------------------------------------------------------------------------------
 Copyright (c) 2016 Amanieu d'Antras
 
@@ -7696,8 +7696,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-miniz_oxide 0.8.9 (LICENSE)
 miniz_oxide 0.9.1 (LICENSE)
+miniz_oxide 0.8.9 (LICENSE)
 ------------------------------------------------------------------------------
 MIT License
 
@@ -7726,8 +7726,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-miniz_oxide 0.8.9 (LICENSE-MIT.md)
 miniz_oxide 0.9.1 (LICENSE-MIT.md)
+miniz_oxide 0.8.9 (LICENSE-MIT.md)
 ------------------------------------------------------------------------------
 MIT License
 
@@ -7755,8 +7755,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-miniz_oxide 0.8.9 (LICENSE-ZLIB.md)
 miniz_oxide 0.9.1 (LICENSE-ZLIB.md)
+miniz_oxide 0.8.9 (LICENSE-ZLIB.md)
 ------------------------------------------------------------------------------
 Copyright 2013-2014 RAD Game Tools and Valve Software
 Copyright 2010-2014 Rich Geldreich and Tenacious Software LLC
@@ -10545,8 +10545,8 @@ windows-link 0.2.1 (license-apache-2.0)
 windows-numerics 0.3.1 (license-apache-2.0)
 windows-result 0.4.1 (license-apache-2.0)
 windows-strings 0.5.1 (license-apache-2.0)
-windows-sys 0.52.0 (license-apache-2.0)
 windows-sys 0.61.2 (license-apache-2.0)
+windows-sys 0.52.0 (license-apache-2.0)
 windows-targets 0.52.6 (license-apache-2.0)
 windows-threading 0.2.1 (license-apache-2.0)
 windows_x86_64_gnu 0.52.6 (license-apache-2.0)
@@ -10764,8 +10764,8 @@ windows-link 0.2.1 (license-mit)
 windows-numerics 0.3.1 (license-mit)
 windows-result 0.4.1 (license-mit)
 windows-strings 0.5.1 (license-mit)
-windows-sys 0.52.0 (license-mit)
 windows-sys 0.61.2 (license-mit)
+windows-sys 0.52.0 (license-mit)
 windows-targets 0.52.6 (license-mit)
 windows-threading 0.2.1 (license-mit)
 windows_x86_64_gnu 0.52.6 (license-mit)

@@ -150,10 +150,10 @@ pub extern "C" fn xc_keep(hdr: bool, level: i32) {
     hub::keep(hdr, Level::from_index(level));
 }
 
-/// The menu bar panel drives all the monitors at once.
+/// The menu bar panel drives all the monitors at once, unless told otherwise.
 #[no_mangle]
 pub extern "C" fn xc_panel_all() -> bool {
-    os::read_setting("PanelAll") == Some(1)
+    os::read_setting("PanelAll") != Some(0)
 }
 
 #[no_mangle]

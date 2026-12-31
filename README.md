@@ -3,7 +3,7 @@
 
 # Xiaomi G Pro 27i Controller
 
-**Your Xiaomi G Pro 27i, one click away. Simple to use, and right at home in Windows 11.**
+**Your Xiaomi G Pro 27i, one click away. Simple to use, and right at home in Windows 11 and macOS.**
 
 Brightness, contrast, **local dimming**, HDR and input, without reaching for the joystick behind the monitor.
 
@@ -35,6 +35,14 @@ It follows the Windows 11 design language, so it feels like part of the system:
 - **Smooth, short animations**, which turn off if you disable them in Windows.
 - A **tray icon** that adapts to the colour of your taskbar.
 
+## And on the Mac
+
+<div align="center">
+<img src="docs/img/mac-window.png" width="500" alt="Settings window on the Mac"> <img src="docs/img/mac-panel.png" width="286" alt="Menu bar panel on the Mac">
+</div>
+
+A native SwiftUI app with **Liquid Glass**: a menu bar panel laid out like the system's own, and a settings window like System Settings. It has the same local dimming, brightness, contrast, HDR and input controls, and keeps your level too. Keyboard shortcuts are only on Windows for now.
+
 ## Features
 
 - **Local dimming from the PC:** Off, Low, Medium and High. Windows offers no way to do this.
@@ -54,8 +62,8 @@ It follows the Windows 11 design language, so it feels like part of the system:
 | | Tested on real hardware | Experimental: written from public documentation, not tested |
 |---|---|---|
 | **Monitor** | Xiaomi G Pro 27i (`P27QBA-RGPGL`, listed as `XMI27B2`) | Redmi G Pro 27 (`XMIB015`) |
-| **Graphics card** | NVIDIA | AMD, Intel |
-| **System** | 64-bit Windows 11 | 64-bit Windows 10 (1809 or later), Linux (command line only) |
+| **Graphics card** (PC) | NVIDIA | AMD, Intel |
+| **System** | 64-bit Windows 11; macOS 27 on Apple Silicon (M5) | 64-bit Windows 10 (1809 or later), macOS 26, other Apple Silicon Macs, Linux |
 
 With an Intel card, Windows may ask you to run the program as administrator. If you try any of the experimental combinations, please [open an issue](https://github.com/koge97/Xiaomi-G-Pro-27i-Controller/issues) with the output of `control-xiaomi probe`, whether it works or not.
 
@@ -63,13 +71,15 @@ Local dimming is only unlocked if the program recognises the panel and the firmw
 
 ## Installation
 
-[Releases](https://github.com/koge97/Xiaomi-G-Pro-27i-Controller/releases/latest) has three options:
+[Releases](https://github.com/koge97/Xiaomi-G-Pro-27i-Controller/releases/latest) has these options:
 
 - `control-xiaomi-x.y.z-setup.exe`: installer. Does not need administrator rights.
 - `control-xiaomi-x.y.z-portable.zip`: unzip and run.
-- `control-xiaomi-x.y.z-linux-x86_64.tar.gz`: command line for Linux.
+- `control-xiaomi-x.y.z-mac.zip`: Mac app, for Apple Silicon and macOS 26 or later. Unzip it and move the app to Applications.
+- `control-xiaomi_x.y.z_amd64.deb`: GNOME app for Ubuntu 26.04 or later (experimental).
+- `control-xiaomi-x.y.z-linux-x86_64.tar.gz`: command line for Linux (experimental).
 
-The program is not signed, so Windows may show a SmartScreen warning. You can check your download against `SHA256SUMS.txt`, or build it yourself.
+The program is not signed, so Windows may show a SmartScreen warning. macOS blocks it the first time: open it once, then go to System Settings, *Privacy & Security*, and choose *Open Anyway*. You can check your download against `SHA256SUMS.txt`, or build it yourself.
 
 ## Usage
 
@@ -94,9 +104,9 @@ Every command also works in Spanish (`estado`, `brillo`, `contraste`, `local alt
 
 **Linux:** load the I2C driver with `sudo modprobe i2c-dev` and run the program with `sudo`, or give your user access to `/dev/i2c-*`. Add `--hdr` if the monitor is showing HDR.
 
-**GNOME app (in development):** a native window made with GTK 4 and libadwaita, with a tray icon, for Ubuntu 26.04 or later. It has only been tried with a simulated monitor so far. It also adds brightness, contrast and local dimming to Quick Settings, with an extension for GNOME 48 to 50 (tested on 50): open the app menu, **Add to Quick Settings**. After installing the package, sign out and back in first. `sh linux/deb.sh` builds the package, which also sets the permissions, so it does not need `sudo` to run.
+**GNOME app (experimental):** a native window made with GTK 4 and libadwaita, with a tray icon, for Ubuntu 26.04 or later. It has only been tried with a simulated monitor so far. It also adds brightness, contrast and local dimming to Quick Settings, with an extension for GNOME 48 to 50 (tested on 50): open the app menu, **Add to Quick Settings**. After installing the package, sign out and back in first. `sh linux/deb.sh` builds the package, which also sets the permissions, so it does not need `sudo` to run.
 
-**Mac app (in development):** a native SwiftUI app with a menu bar panel, with Liquid Glass, for Apple Silicon and macOS 26 or later. Tested on an M5 with macOS 27 at 180 Hz, including local dimming and HDR. With several monitors, the panel can drive the chosen one or all of them at once. `sh mac/build.sh` builds it with Xcode's command line tools and Rust. It uses display functions Apple does not document, so a macOS update could break it.
+**Mac app:** tested on an M5 with macOS 27 at 180 Hz, including local dimming and HDR. With several monitors, the panel drives all of them at once, or one at a time with a selector: choose it in *General*. `sh mac/build.sh` builds it with Xcode's command line tools and Rust. It uses display functions Apple does not document, so a macOS update could break it.
 
 **Good to know**
 
@@ -109,7 +119,7 @@ Every command also works in Spanish (`estado`, `brillo`, `contraste`, `local alt
 - It reads every local dimming, brightness and contrast change back. If a local dimming change fails halfway, it tries to restore the previous state.
 - It never connects to the internet on its own. *Check for updates* asks GitHub for the latest version number, only when you click it.
 
-It has been tested on a single unit, a Xiaomi G Pro 27i on an NVIDIA card with Windows 11. Support for several monitors was only tested by simulating the second one. There is no warranty: use it at your own risk.
+It has been tested on a single unit, a Xiaomi G Pro 27i on an NVIDIA card with Windows 11 and on an M5 Mac with macOS 27. Support for several monitors was only tested by simulating the second one. There is no warranty: use it at your own risk.
 
 ## Firmware analysis
 
