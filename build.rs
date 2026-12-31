@@ -3,6 +3,9 @@ use std::{env, fs, path::PathBuf, process::Command};
 const WINDRES: &str = "C:/Tools/w64devkit/bin";
 
 fn main() {
+    if env::var("CARGO_CFG_WINDOWS").is_err() {
+        return; // command line only
+    }
     let config = slint_build::CompilerConfiguration::new().with_style("fluent".into());
     slint_build::compile_with_config("ui/app.slint", config).expect("interface");
     resources();

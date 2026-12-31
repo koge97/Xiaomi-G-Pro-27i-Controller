@@ -38,29 +38,36 @@ It follows the Windows 11 design language, so it feels like part of the system:
 ## Features
 
 - **Local dimming from the PC:** Off, Low, Medium and High. Windows offers no way to do this.
-- **Automatic local dimming:** switches to High when HDR turns on, and back to the previous level in SDR.
+- **Keeps your level:** one for SDR and another for HDR. The monitor forgets them when it turns off, after sleep or when HDR changes; the app puts them back.
 - **Windows HDR** toggle, for this monitor only.
 - **Brightness, contrast and input** (DisplayPort 1/2, HDMI 1/2).
 - **Two quick panel layouts:** every control, or just brightness and local dimming.
 - **Global keyboard shortcuts** of your choice.
+- **One-click local dimming**, if you prefer the tray icon to switch between Off and High. The icon shows whether it is on.
 - **Several monitors** of this model, together or one by one.
-- **Command line**, for scripts.
+- **Command line**, for scripts, with JSON output and exit codes. Also on Linux.
+- **Diagnostics** to paste in a bug report, and a button to **check for updates**.
 - **English and Spanish.** It follows the Windows language; you can change it in *About*.
 
 ## Requirements
 
-- Xiaomi G Pro 27i (`P27QBA-RGPGL`, listed as `XMI27B2`).
-- An **NVIDIA** graphics card, with the monitor connected to it.
-- 64-bit Windows 11.
+| | Tested on real hardware | Experimental: written from public documentation, not tested |
+|---|---|---|
+| **Monitor** | Xiaomi G Pro 27i (`P27QBA-RGPGL`, listed as `XMI27B2`) | Redmi G Pro 27 (`XMIB015`) |
+| **Graphics card** | NVIDIA | AMD, Intel |
+| **System** | 64-bit Windows 11 | 64-bit Windows 10 (1809 or later), Linux (command line only) |
+
+With an Intel card, Windows may ask you to run the program as administrator. If you try any of the experimental combinations, please [open an issue](https://github.com/koge97/Xiaomi-G-Pro-27i-Controller/issues) with the output of `control-xiaomi probe`, whether it works or not.
 
 Local dimming is only unlocked if the program recognises the panel and the firmware (**1.0.0.7**). Everything else still works with other versions.
 
 ## Installation
 
-[Releases](https://github.com/koge97/Xiaomi-G-Pro-27i-Controller/releases/latest) has two options:
+[Releases](https://github.com/koge97/Xiaomi-G-Pro-27i-Controller/releases/latest) has three options:
 
 - `control-xiaomi-x.y.z-setup.exe`: installer. Does not need administrator rights.
 - `control-xiaomi-x.y.z-portable.zip`: unzip and run.
+- `control-xiaomi-x.y.z-linux-x86_64.tar.gz`: command line for Linux.
 
 The program is not signed, so Windows may show a SmartScreen warning. You can check your download against `SHA256SUMS.txt`, or build it yourself.
 
@@ -73,26 +80,32 @@ control-xiaomi status
 control-xiaomi brightness 60
 control-xiaomi contrast 75
 control-xiaomi local off|low|medium|high
+control-xiaomi toggle                    (local dimming: Off / High)
 control-xiaomi hdr on|off
 control-xiaomi input dp1|dp2|hdmi1|hdmi2
+control-xiaomi probe                     (diagnostics; changes nothing)
 control-xiaomi monitor 2 brightness 60   (with several; 1 = leftmost)
 control-xiaomi --tray                    (icon only)
 ```
 
 Every command also works in Spanish (`estado`, `brillo`, `contraste`, `local alto`, `entrada`, `--bandeja`), and the reply comes in the language of the command.
 
+`status` and `probe` accept `--json`. Exit codes: 0 done, 1 error, 2 wrong command, 10 monitor not found, 11 no answer, 12 change not accepted, 13 unknown firmware, 14 change left halfway. PowerShell does not wait for window programs unless you use their output: `control-xiaomi status | Out-Host; $LASTEXITCODE`.
+
+**Linux:** load the I2C driver with `sudo modprobe i2c-dev` and run the program with `sudo`, or give your user access to `/dev/i2c-*`. Add `--hdr` if the monitor is showing HDR. There is no window or tray icon: for that, see [xiaomi-gpro27i-local-dimming](https://github.com/abdull935/xiaomi-gpro27i-local-dimming).
+
 **Good to know**
 
-- The local dimming change is temporary: it is lost when the monitor is unplugged, and the monitor's own menu may show another level.
+- The local dimming change is temporary: unless you turn on *Keep my level*, it is lost when the monitor turns off, and the monitor's own menu may show another level.
 - If something looks wrong, choose Off or unplug the monitor for a few seconds.
 
 ## Safety
 
-- It can only send a **closed list of commands** ([`src/ddc.rs`](src/ddc.rs)). Factory, EEPROM and firmware-update commands are not on it.
+- It can only send a **closed list of commands** ([`src/protocol.rs`](src/protocol.rs)). Factory, EEPROM and firmware-update commands are not on it.
 - It reads every local dimming, brightness and contrast change back. If a local dimming change fails halfway, it tries to restore the previous state.
-- It does not connect to the internet.
+- It never connects to the internet on its own. *Check for updates* asks GitHub for the latest version number, only when you click it.
 
-It has been tested on a single unit. Support for several monitors was only tested by simulating the second one. There is no warranty: use it at your own risk.
+It has been tested on a single unit, a Xiaomi G Pro 27i on an NVIDIA card with Windows 11. Support for several monitors was only tested by simulating the second one. There is no warranty: use it at your own risk.
 
 ## Firmware analysis
 
@@ -109,13 +122,16 @@ cargo test
 cargo build --release
 ```
 
-`release.sh` (Git Bash) also builds the installer with [Inno Setup 6](https://jrsoftware.org/isinfo.php); it needs Python.
+`linux.sh` (Git Bash) builds the Linux version from Windows; it needs the `x86_64-unknown-linux-musl` target. `release.sh` also builds the installer with [Inno Setup 6](https://jrsoftware.org/isinfo.php); it needs Python.
 
 | File | Contents |
 |---|---|
-| `src/ddc.rs` | Frames and list of allowed commands |
-| `src/engine.rs` | Verified changes, rollback and tests against a simulated monitor |
-| `src/win.rs` | NVAPI, displays and HDR |
+| `src/protocol.rs` | Registers, levels and the closed list of messages |
+| `src/monitor.rs` | Reads and checked changes, with rollback; tests against a simulated monitor |
+| `src/hub.rs`, `src/cli.rs` | Several monitors, the kept level and the command line |
+| `src/gpu/` | NVIDIA, AMD and Intel drivers |
+| `src/win.rs`, `src/linux.rs`, `src/display.rs` | What each system does its own way; displays and HDR |
+| `src/app.rs` | Window, tray icon and quick panel |
 | `src/flyout.rs`, `src/shell.rs`, `src/hotkeys.rs` | Quick panel, Windows integration and shortcuts |
 | `src/lang.rs` | Language selection |
 | `ui/app.slint` | Interface |
@@ -125,6 +141,6 @@ cargo build --release
 
 Created by [Koge](https://github.com/koge97). [GPL 3.0 or later](LICENSE).
 
-It includes third-party code under its own licences, in [`licenses`](licenses). Part of the communication with the monitor is ported from [xiaomi-gpro27i-local-dimming](https://github.com/abdull935/xiaomi-gpro27i-local-dimming) (MIT).
+Third-party licences are in [`licenses`](licenses). The communication with the monitor was rewritten for version 0.7.0 from our own [firmware analysis](docs/firmware/README.md). Earlier versions included code ported from [xiaomi-gpro27i-local-dimming](https://github.com/abdull935/xiaomi-gpro27i-local-dimming) (MIT), whose notice is kept; the Redmi model code also comes from that project.
 
 Unofficial project, not affiliated with Xiaomi. Trademarks belong to their owners.

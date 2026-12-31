@@ -1,6 +1,6 @@
 //! Tray flyout behaviour: acrylic, position, animation and closing on focus loss.
 use crate::shell::{self, wide, Hwnd};
-use crate::Flyout;
+use crate::app::Flyout;
 use slint::{ComponentHandle, PhysicalPosition, Timer, TimerMode, Weak};
 use std::cell::{Cell, RefCell};
 use std::ffi::c_void;
@@ -245,7 +245,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn posicion_segun_la_barra() {
+    fn placement_by_taskbar() {
         let full = Rect { l: 0, t: 0, r: 2560, b: 1440 };
         let p = |work| place(full, work, 360, 340, 1.0);
         assert_eq!(p(Rect { b: 1392, ..full }), (2188, 1040, 352));

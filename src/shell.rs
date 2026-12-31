@@ -161,11 +161,6 @@ pub fn write_setting(name: &str, v: u32) {
     unsafe { RegSetKeyValueW(HKCU, wide(SETTINGS).as_ptr(), wide(name).as_ptr(), 4, (&v as *const u32).cast(), 4) };
 }
 
-/// "Automatic local dimming" option.
-pub fn auto_dimming() -> bool {
-    read_setting("AutoDimming") == Some(1)
-}
-
 /// Quick panel layout: 0 full, 1 brightness per monitor.
 pub fn panel_layout() -> i32 {
     (read_setting("PanelLayout") == Some(1)) as i32
@@ -200,8 +195,8 @@ pub fn themed_menus() {
 
 // ---------------------------------------------------------------- Icon
 
-/// Monitor with its right half lit, drawn at the exact size Windows asks for.
-pub fn tray_icon(dark: bool) -> Image {
+/// Monitor drawn at the exact size Windows asks for. State: 0 not connected (faded), 1 dimming off (empty), 2 on (lit).
+pub fn tray_icon(dark: bool, state: i32) -> Image {
     let n = unsafe { GetSystemMetrics(49) }.clamp(16, 64) as u32;
     let inside = |x: f32, y: f32| {
         let rounded = |l: f32, t: f32, r: f32, b: f32, rad: f32| {
@@ -210,7 +205,7 @@ pub fn tray_icon(dark: bool) -> Image {
             x >= l && x <= r && y >= t && y <= b && dx * dx + dy * dy <= rad * rad
         };
         let frame = rounded(1.0, 2.0, 15.0, 12.0, 2.0) && !rounded(2.0, 3.0, 14.0, 11.0, 1.0);
-        let lit = (8.0..=13.0).contains(&x) && (4.0..=10.0).contains(&y);
+        let lit = state == 2 && (8.0..=13.0).contains(&x) && (4.0..=10.0).contains(&y);
         let neck = (7.0..=9.0).contains(&x) && (12.0..=13.0).contains(&y);
         let foot = (5.0..=11.0).contains(&x) && (13.0..=14.0).contains(&y);
         frame || lit || neck || foot
@@ -224,7 +219,7 @@ pub fn tray_icon(dark: bool) -> Image {
         let hits = (0..K * K)
             .filter(|s| inside(((px * K + s % K) as f32 + 0.5) * step, ((py * K + s / K) as f32 + 0.5) * step))
             .count() as u32;
-        *p = Rgba8Pixel { r: c, g: c, b: c, a: (hits * 255 / (K * K)) as u8 };
+        *p = Rgba8Pixel { r: c, g: c, b: c, a: (hits * if state == 0 { 110 } else { 255 } / (K * K)) as u8 };
     }
     Image::from_rgba8(buf)
 }

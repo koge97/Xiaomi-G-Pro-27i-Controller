@@ -21,8 +21,8 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-; Windows 11
-MinVersion=10.0.22000
+; Windows 10 version 1809
+MinVersion=10.0.17763
 WizardStyle=modern
 SetupIconFile=..\icon\app.ico
 UninstallDisplayIcon={app}\{#Exe}

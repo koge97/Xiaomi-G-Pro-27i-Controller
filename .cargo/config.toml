@@ -1,3 +1,7 @@
 # Builds without Visual Studio: Rust GNU + the portable dlltool from w64devkit.
 [target.x86_64-pc-windows-gnu]
 rustflags = ["-Cdlltool=C:/Tools/w64devkit/bin/dlltool.exe"]
+
+# Command line only, for Linux. Builds from Windows too: cargo build --target x86_64-unknown-linux-musl
+[target.x86_64-unknown-linux-musl]
+linker = "rust-lld"

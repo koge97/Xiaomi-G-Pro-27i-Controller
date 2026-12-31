@@ -1,5 +1,6 @@
-Portions of src/ddc.rs, src/engine.rs and src/win.rs are ported from
+Versions up to 0.6.0 included code ported from
 https://github.com/abdull935/xiaomi-gpro27i-local-dimming
+It was rewritten for 0.7.0. This notice is kept because the work started there.
 
 MIT License
 

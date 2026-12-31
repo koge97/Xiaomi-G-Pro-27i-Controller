@@ -1,5 +1,9 @@
 import { Button, Palette, ScrollView, Slider, Spinner } from "std-widgets.slint";
 
+export global Look {
+    in property <bool> windows-10; // no Mica or acrylic, and older fonts
+}
+
 // WinUI 3 colours (light and dark themes).
 global Theme {
     out property <bool> dark: Palette.color-scheme == ColorScheme.dark;
@@ -14,10 +18,21 @@ global Theme {
     out property <color> text2: dark ? #c5c5c5 : #5d5d5d;
     out property <color> accent: Palette.accent-background;
     out property <color> on-accent: Palette.accent-foreground;
-    out property <string> icons: "Segoe Fluent Icons";
+    out property <string> icons: Look.windows-10 ? "Segoe MDL2 Assets" : "Segoe Fluent Icons";
+    out property <string> body: Look.windows-10 ? "Segoe UI" : "Segoe UI Variable Text";
+    out property <string> display: Look.windows-10 ? "Segoe UI" : "Segoe UI Variable Display";
 }
 
 export struct HotkeyRow { title: string, combo: string, taken: bool }
+
+// Buttons of the About page.
+export global Support {
+    in property <string> copied;
+    in property <string> update;
+    in property <bool> new-version;
+    callback copy-diagnostics;
+    callback check-updates;
+}
 
 export global Hotkeys {
     in property <[HotkeyRow]> rows;
@@ -48,7 +63,14 @@ export global Monitor {
     in-out property <[string]> names; // one name per connected Xiaomi
     in-out property <int> selected;
     in-out property <bool> hdr-supported;
-    in-out property <bool> auto-dimming;
+    in property <string> model: "Xiaomi G Pro 27i";
+    in property <bool> keep;     // keep the local dimming level
+    in property <int> kept-sdr;
+    in property <int> kept-hdr;
+    in property <bool> click-toggles; // what a click on the tray icon does
+    callback choose-keep(bool);
+    callback choose-kept(bool, int); // HDR?, level
+    callback choose-click(bool);
     in-out property <bool> motion: true; // Windows' "Animation effects"
     in-out property <[float]> levels; // brightness of each monitor; -1 if it did not answer
     in-out property <float> all-level;
@@ -61,7 +83,6 @@ export global Monitor {
 
     callback select(int);
     callback set-hdr(int); // 0 or 1
-    callback set-auto-dimming(bool);
     callback edited; // the user is moving a control: discard reads in progress
     callback set-brightness(int);
     callback set-contrast(int);
@@ -172,7 +193,7 @@ component BrightnessRow inherits SliderRow {
 }
 
 component ContrastRow inherits SliderRow {
-    icon: "\u{E7A1}";
+    icon: Look.windows-10 ? "\u{E793}" : "\u{E7A1}";
     title: Lang.t("Contrast", "Contraste");
     enabled: Monitor.connected;
     value <=> Monitor.contrast;
@@ -309,13 +330,14 @@ component MonitorChoices inherits HorizontalLayout {
 
 component DimmingChoices inherits HorizontalLayout {
     in property <int> level: Monitor.dimming;
+    in property <bool> available: Monitor.connected;
     callback picked(int);
     picked(i) => { Monitor.set-dimming(i); }
     spacing: 6px;
     for name[i] in ["Off", Lang.t("Low", "Bajo"), Lang.t("Medium", "Medio"), Lang.t("High", "Alto")]: Choice {
         text: name;
-        selected: Monitor.connected && root.level == i;
-        enabled: Monitor.connected;
+        selected: root.available && root.level == i;
+        enabled: root.available;
         clicked => { if (root.level != i) { root.picked(i); } }
     }
 }
@@ -440,7 +462,7 @@ component NavItem inherits Rectangle {
 
 component PageTitle inherits Text {
     color: Theme.text;
-    font-family: "Segoe UI Variable Display";
+    font-family: Theme.display;
     font-size: 26px;
     font-weight: 600;
 }
@@ -543,6 +565,60 @@ component PanelPage inherits VerticalLayout {
         Bar { }
         HorizontalLayout { spacing: 3px; for i in 4: Rectangle { height: 9px; border-radius: 2px; background: i == 0 ? Theme.accent : Theme.control-stroke; } }
     }
+    ChoiceCard {
+        icon: "\u{E7C9}";
+        title: Lang.t("Clicking the tray icon", "Al hacer clic en el icono");
+        note: Lang.t("The panel is always in the right-click menu", "El panel siempre está en el menú del clic derecho");
+        HorizontalLayout {
+            spacing: 6px;
+            Choice {
+                text: Lang.t("Open the panel", "Abrir el panel");
+                selected: !Monitor.click-toggles;
+                enabled: true;
+                clicked => { Monitor.choose-click(false); }
+            }
+            Choice {
+                text: "Local dimming: Off / " + Lang.t("High", "Alto");
+                selected: Monitor.click-toggles;
+                enabled: true;
+                clicked => { Monitor.choose-click(true); }
+            }
+        }
+    }
+}
+
+component DimmingPage inherits VerticalLayout {
+    padding: 20px;
+    spacing: 8px;
+    alignment: start;
+    PageTitle { text: "Local dimming"; }
+    Note { text: Lang.t("The monitor forgets the level set from the PC when it turns off, after sleep, or when HDR changes.", "El monitor olvida el nivel puesto desde el PC al apagarse, tras suspender o al cambiar el HDR."); }
+    Rectangle { height: 4px; }
+    SliderCard {
+        ToggleLine {
+            icon: "\u{E945}";
+            title: Lang.t("Keep my level", "Mantener mi nivel");
+            note: Lang.t("Applies it again whenever the monitor loses it", "Lo vuelve a aplicar cuando el monitor lo pierde");
+            Toggle {
+                label: Lang.t("Keep my level", "Mantener mi nivel");
+                on: Monitor.keep;
+                toggled => { Monitor.choose-keep(!Monitor.keep); }
+            }
+        }
+    }
+    ChoiceCard {
+        icon: "\u{E706}";
+        title: Lang.t("In SDR", "En SDR");
+        note: Lang.t("Desktop, web and most games", "Escritorio, web y la mayoría de los juegos");
+        DimmingChoices { level: Monitor.kept-sdr; available: Monitor.keep; picked(i) => { Monitor.choose-kept(false, i); } }
+    }
+    ChoiceCard {
+        icon: "\u{E7F7}";
+        title: Lang.t("In HDR", "En HDR");
+        note: Lang.t("High makes the most of the Mini LED backlight", "Alto aprovecha al máximo la retroiluminación Mini LED");
+        DimmingChoices { level: Monitor.kept-hdr; available: Monitor.keep; picked(i) => { Monitor.choose-kept(true, i); } }
+    }
+    Note { text: Lang.t("If you pick another level anywhere in the app, that becomes the one it keeps. The app must be running, even if only in the tray.", "Si eliges otro nivel en cualquier parte de la app, ese pasa a ser el que mantiene. La app debe estar abierta, aunque sea solo en la bandeja."); }
 }
 
 component HotkeysPage inherits VerticalLayout {
@@ -696,13 +772,39 @@ component AboutPage inherits VerticalLayout {
     Card {
         VerticalLayout {
             padding: 16px;
+            spacing: 10px;
+            Heading { text: Lang.t("Support", "Ayuda"); font-weight: 600; }
+            HorizontalLayout {
+                spacing: 12px;
+                Button { width: 190px; text: Lang.t("Check for updates", "Buscar actualizaciones"); clicked => { Support.check-updates(); } }
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    if !Support.new-version: Note { text: Support.update == "" ? Lang.t("Asks GitHub, only when you click", "Consulta a GitHub, solo al pulsarlo") : Support.update; }
+                    if Support.new-version: HorizontalLayout { alignment: start; Link { text: Support.update + Lang.t(" Download", " Descargar"); url: "https://github.com/koge97/Xiaomi-G-Pro-27i-Controller/releases/latest"; } }
+                }
+            }
+            HorizontalLayout {
+                spacing: 12px;
+                Button { width: 190px; text: Lang.t("Copy diagnostics", "Copiar diagnóstico"); clicked => { Support.copy-diagnostics(); } }
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    Note { text: Support.copied == "" ? Lang.t("To report a problem", "Para informar de un problema") : Support.copied; }
+                }
+            }
+        }
+    }
+    Card {
+        VerticalLayout {
+            padding: 16px;
             spacing: 6px;
             Heading { text: Lang.t("Licence", "Licencia"); font-weight: 600; }
             Note { text: Lang.t("Interface made with Slint, in Rust. This program is licensed under GPL 3.0 or later.", "Interfaz hecha con Slint, en Rust. Este programa usa la licencia GPL 3.0 o posterior."); }
             HorizontalLayout { alignment: start; Link { text: "slint.dev"; url: "https://slint.dev"; } }
         }
     }
-    Note { text: Lang.t("Unofficial program, not affiliated with Xiaomi. Requires an NVIDIA graphics card.", "Programa no oficial, sin relación con Xiaomi. Requiere una tarjeta NVIDIA."); }
+    Note { text: Lang.t("Unofficial program, not affiliated with Xiaomi. AMD and Intel graphics cards are experimental.", "Programa no oficial, sin relación con Xiaomi. Las tarjetas AMD e Intel son experimentales."); }
 }
 
 component MonitorPage inherits VerticalLayout {
@@ -715,9 +817,9 @@ component MonitorPage inherits VerticalLayout {
         VerticalLayout {
             alignment: center;
             Text {
-                text: "Xiaomi G Pro 27i";
+                text: Monitor.model;
                 color: Theme.text;
-                font-family: "Segoe UI Variable Display";
+                font-family: Theme.display;
                 font-size: 26px;
                 font-weight: 600;
             }
@@ -777,22 +879,13 @@ component MonitorPage inherits VerticalLayout {
                     ? Lang.t("Not available: turn HDR on in the monitor's menu", "No disponible: activa HDR en el menú del monitor") : Lang.t("Windows HDR, on this monitor only", "HDR de Windows, solo en este monitor");
                 HdrToggle { }
             }
-            ToggleLine {
-                icon: "\u{E945}";
-                title: Lang.t("Automatic local dimming", "Local dimming automático");
-                note: Lang.t("High when HDR turns on; the previous level when it turns off", "Alto al activar HDR; al desactivarlo, el nivel anterior");
-                Toggle {
-                    label: Lang.t("Automatic local dimming", "Local dimming automático");
-                    on: Monitor.auto-dimming;
-                    toggled => { Monitor.set-auto-dimming(!Monitor.auto-dimming); }
-                }
-            }
         }
     }
     ChoiceCard {
         icon: "\u{F0B2}";
         title: "Local dimming";
         note: Monitor.connected && Monitor.dimming < 0 ? Lang.t("Unknown level", "Nivel no reconocido")
+            : Monitor.keep ? Lang.t("The app keeps this level", "La app mantiene este nivel")
             : Lang.t("Temporary: the monitor's menu may show another level", "Temporal: el menú del monitor puede mostrar otro nivel");
         DimmingChoices { }
     }
@@ -812,11 +905,11 @@ export component App inherits Window {
 
     title: Lang.t("Xiaomi G Pro 27i Controller", "Control Xiaomi G Pro 27i");
     background: root.mica ? transparent : Theme.window;
-    default-font-family: "Segoe UI Variable Text";
+    default-font-family: Theme.body;
     default-font-size: 14px;
-    // Fixed size: that of the Monitor page, the tallest one.
+    // Fixed size: that of the tallest page.
     width: 690px;
-    height: monitor.preferred-height;
+    height: max(monitor.preferred-height, about.preferred-height);
 
     // Marker of the current page: slides from one option to the next.
     Rectangle {
@@ -837,6 +930,7 @@ export component App inherits Window {
             alignment: start;
             for item[i] in [
                 { icon: "\u{E7F4}", text: "Monitor" },
+                { icon: "\u{E945}", text: "Local dimming" },
                 { icon: "\u{E90D}", text: Lang.t("Quick panel", "Panel rápido") },
                 { icon: "\u{E765}", text: Lang.t("Shortcuts", "Atajos") },
                 { icon: "\u{E946}", text: Lang.t("About", "Acerca de") },
@@ -853,9 +947,10 @@ export component App inherits Window {
                 active: root.page == 0;
                 monitor := MonitorPage { picked(code) => { root.pending-input = code; } }
             }
-            PageHost { active: root.page == 1; PanelPage { } }
-            PageHost { active: root.page == 2; HotkeysPage { } }
-            PageHost { active: root.page == 3; AboutPage { version: root.version; } }
+            PageHost { active: root.page == 1; DimmingPage { } }
+            PageHost { active: root.page == 2; PanelPage { } }
+            PageHost { active: root.page == 3; HotkeysPage { } }
+            PageHost { active: root.page == 4; about := AboutPage { version: root.version; } }
         }
     }
 
@@ -895,13 +990,13 @@ export component Flyout inherits Window {
     no-frame: true;
     always-on-top: true;
     background: transparent;
-    default-font-family: "Segoe UI Variable Text";
+    default-font-family: Theme.body;
     default-font-size: 14px;
     width: 360px;
     height: body.preferred-height;
 
     // Tint over the acrylic: keeps the text readable on any background.
-    Rectangle { background: root.dark ? #202020c0 : #f3f3f3c0; }
+    Rectangle { background: Look.windows-10 ? Theme.window : root.dark ? #202020c0 : #f3f3f3c0; }
     keys := FocusScope {
         key-pressed(e) => {
             if (e.text == Key.Escape) { root.dismiss(); return accept; }
@@ -918,12 +1013,12 @@ export component Flyout inherits Window {
                     commit(v) => { Monitor.set-all(v); }
                 }
                 for level[i] in Monitor.levels: LevelRow {
-                    name: Monitor.levels.length > 1 ? Monitor.names[i] : "Xiaomi G Pro 27i";
+                    name: Monitor.levels.length > 1 ? Monitor.names[i] : Monitor.model;
                     available: level >= 0;
                     value: max(level, 0);
                     commit(v) => { Monitor.set-level(i, v); }
                 }
-                if Monitor.levels.length == 0: Heading { text: "Xiaomi G Pro 27i"; font-weight: 600; }
+                if Monitor.levels.length == 0: Heading { text: Monitor.model; font-weight: 600; }
                 VerticalLayout {
                     spacing: 8px;
                     Heading { text: Monitor.levels.length > 1 ? Lang.t("Local dimming (all)", "Local dimming (todos)") : "Local dimming"; font-size: 13px; }
@@ -938,7 +1033,7 @@ export component Flyout inherits Window {
                 padding-top: 16px;
                 spacing: 14px;
                 vertical-stretch: 1;
-                Heading { text: "Xiaomi G Pro 27i"; font-weight: 600; }
+                Heading { text: Monitor.model; font-weight: 600; }
                 if Monitor.names.length > 1: MonitorChoices { }
                 BrightnessRow { show-title: false; }
                 ContrastRow { show-title: false; }
@@ -998,7 +1093,10 @@ export component Tray inherits SystemTrayIcon {
     in property <image> glyph;
     in property <string> tip: "Xiaomi G Pro 27i";
     in-out property <bool> autostart;
+    in property <int> state; // 0 not connected, 1 local dimming off, 2 on
     callback pressed;
+    callback redraw;
+    callback open-panel;
     callback open-window;
     callback toggle-autostart;
     callback quit;
@@ -1006,6 +1104,7 @@ export component Tray inherits SystemTrayIcon {
     tooltip: root.tip;
     clicked => { root.pressed(); }
     Menu {
+        MenuItem { title: Lang.t("Open quick panel", "Abrir panel rápido"); activated => { root.open-panel(); } }
         MenuItem { title: Lang.t("Open window", "Abrir ventana"); activated => { root.open-window(); } }
         MenuItem {
             title: Lang.t("Start with Windows", "Iniciar con Windows");

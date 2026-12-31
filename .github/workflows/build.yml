@@ -1,0 +1,31 @@
+name: Build
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust and binutils
+        shell: pwsh
+        run: |
+          rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal
+          rustup default stable-x86_64-pc-windows-gnu
+          # The project looks for dlltool and windres here.
+          New-Item -ItemType Directory -Force C:/Tools/w64devkit | Out-Null
+          New-Item -ItemType Junction -Path C:/Tools/w64devkit/bin -Target C:/mingw64/bin | Out-Null
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          rustup toolchain install stable --profile minimal --target x86_64-unknown-linux-musl
+          rustup default stable
+      - run: cargo test --locked --target x86_64-unknown-linux-musl
+      - run: cargo build --release --locked --target x86_64-unknown-linux-musl

@@ -1,18 +1,20 @@
-//! Windows: NVAPI (access to the video cable), HDR state, locking between programs.
+//! What the program needs from Windows, apart from the interface.
+use crate::display;
+use crate::fail::{fail, Res};
+use crate::gpu::{self, Port};
 use crate::lang::tr;
-use crate::ddc;
-use crate::engine::{Bus, Handoff};
-use std::ffi::{c_char, c_void};
+use crate::monitor::Memory;
+use crate::shell;
+use std::ffi::c_void;
 use std::path::PathBuf;
-use std::sync::OnceLock;
 use std::time::{SystemTime, UNIX_EPOCH};
+
+pub use display::set_hdr;
 
 type Ptr = *mut c_void;
 
 #[link(name = "kernel32")]
 extern "system" {
-    fn LoadLibraryExW(name: *const u16, file: Ptr, flags: u32) -> Ptr;
-    fn GetProcAddress(lib: Ptr, name: *const c_char) -> Ptr;
     fn CreateMutexW(sa: Ptr, own: i32, name: *const u16) -> Ptr;
     fn OpenMutexW(access: u32, inherit: i32, name: *const u16) -> Ptr;
     fn WaitForSingleObject(h: Ptr, ms: u32) -> u32;
@@ -20,13 +22,36 @@ extern "system" {
     fn CloseHandle(h: Ptr) -> i32;
     fn GetTickCount64() -> u64;
     fn AttachConsole(pid: u32) -> i32;
+    fn GlobalAlloc(flags: u32, n: usize) -> Ptr;
+    fn GlobalLock(h: Ptr) -> Ptr;
+    fn GlobalUnlock(h: Ptr) -> i32;
 }
 #[link(name = "user32")]
 extern "system" {
-    fn GetDisplayConfigBufferSizes(flags: u32, paths: *mut u32, modes: *mut u32) -> i32;
-    fn QueryDisplayConfig(flags: u32, np: *mut u32, p: Ptr, nm: *mut u32, m: Ptr, topo: Ptr) -> i32;
-    fn DisplayConfigGetDeviceInfo(p: Ptr) -> i32;
-    fn DisplayConfigSetDeviceInfo(p: Ptr) -> i32;
+    fn OpenClipboard(h: Ptr) -> i32;
+    fn EmptyClipboard() -> i32;
+    fn SetClipboardData(format: u32, h: Ptr) -> Ptr;
+    fn CloseClipboard() -> i32;
+}
+#[link(name = "ntdll")]
+extern "system" {
+    fn RtlGetVersion(v: *mut u32) -> i32;
+}
+#[link(name = "powrprof", kind = "raw-dylib")]
+extern "system" {
+    fn PowerSettingRegisterNotification(setting: *const Guid, flags: u32, to: *const Subscription, handle: *mut Ptr) -> u32;
+}
+#[link(name = "winhttp", kind = "raw-dylib")]
+extern "system" {
+    fn WinHttpOpen(agent: *const u16, access: u32, proxy: *const u16, bypass: *const u16, flags: u32) -> Ptr;
+    fn WinHttpSetTimeouts(h: Ptr, resolve: i32, connect: i32, send: i32, receive: i32) -> i32;
+    fn WinHttpConnect(h: Ptr, server: *const u16, port: u16, zero: u32) -> Ptr;
+    fn WinHttpOpenRequest(h: Ptr, verb: *const u16, path: *const u16, version: *const u16, referrer: *const u16, accept: Ptr, flags: u32) -> Ptr;
+    fn WinHttpSendRequest(h: Ptr, headers: *const u16, n: u32, body: Ptr, body_n: u32, total: u32, context: usize) -> i32;
+    fn WinHttpReceiveResponse(h: Ptr, zero: Ptr) -> i32;
+    fn WinHttpQueryHeaders(h: Ptr, what: u32, name: *const u16, out: Ptr, n: *mut u32, index: *mut u32) -> i32;
+    fn WinHttpReadData(h: Ptr, out: *mut u8, n: u32, read: *mut u32) -> i32;
+    fn WinHttpCloseHandle(h: Ptr) -> i32;
 }
 
 fn wide(s: &str) -> Vec<u16> {
@@ -37,193 +62,170 @@ pub fn attach_console() {
     unsafe { AttachConsole(u32::MAX) };
 }
 
-// ---------------------------------------------------------------- NVAPI
+pub fn ports() -> Res<Vec<Port>> {
+    gpu::find(&display::screens())
+}
+
+/// None: unknown.
+pub fn is_hdr(key: u32) -> Option<bool> {
+    display::screen(key).map(|s| s.hdr)
+}
+
+pub fn memory(key: u32, only: bool) -> Box<dyn Memory> {
+    Box::new(HandoffFile { key, only })
+}
+
+pub fn read_setting(name: &str) -> Option<u32> {
+    shell::read_setting(name)
+}
+
+pub fn write_setting(name: &str, v: u32) {
+    shell::write_setting(name, v)
+}
+
+/// Major, minor and build. Not the compatibility version Windows gives old programs.
+fn version() -> [u32; 3] {
+    let mut v = [0u32; 71];
+    v[0] = 276;
+    unsafe { RtlGetVersion(v.as_mut_ptr()) };
+    [v[1], v[2], v[3]]
+}
+
+pub fn system() -> String {
+    let [a, b, c] = version();
+    format!("Windows {a}.{b}.{c}")
+}
+
+/// Windows 10 has neither Mica nor the Windows 11 fonts.
+pub fn windows_10() -> bool {
+    version()[2] < 22000 || cfg!(debug_assertions) && std::env::var_os("CONTROL_XIAOMI_W10").is_some()
+}
+
+pub fn copy_text(s: &str) -> bool {
+    let text = wide(s);
+    unsafe {
+        if OpenClipboard(std::ptr::null_mut()) == 0 {
+            return false;
+        }
+        EmptyClipboard();
+        let h = GlobalAlloc(2, text.len() * 2);
+        let p = GlobalLock(h);
+        let mut ok = !p.is_null();
+        if ok {
+            std::ptr::copy_nonoverlapping(text.as_ptr(), p.cast(), text.len());
+            GlobalUnlock(h);
+            ok = !SetClipboardData(13, h).is_null();
+        }
+        CloseClipboard();
+        ok
+    }
+}
+
+// ---------------------------------------------------------------- Screens turning on
 
 #[repr(C)]
-struct I2cInfo {
-    version: u32,
-    display_mask: u32,
-    is_ddc: u8,
-    dev_addr: u8,
-    reg_addr: *mut u8,
-    reg_size: u32,
-    data: *mut u8,
-    size: u32,
-    speed: u32,
-    speed_khz: u32,
-    port: u8,
-    port_set: u32,
+struct Guid(u32, u16, u16, [u8; 8]);
+#[repr(C)]
+struct Subscription {
+    callback: unsafe extern "system" fn(*const c_void, u32, *const PowerSetting) -> u32,
+    context: *const c_void,
 }
 #[repr(C)]
-struct Edid {
-    version: u32,
-    data: [u8; 256],
-    size: u32,
-    id: u32,
-    offset: u32,
-}
-const _: () = assert!(size_of::<I2cInfo>() == 64 && size_of::<Edid>() == 272);
-
-type I2cFn = unsafe extern "C" fn(Ptr, *mut I2cInfo) -> i32;
-
-/// NVAPI functions. Loaded once and never unloaded.
-struct Api {
-    gpus: unsafe extern "C" fn(*mut Ptr, *mut i32) -> i32,
-    outputs: unsafe extern "C" fn(Ptr, *mut u32) -> i32,
-    edid: unsafe extern "C" fn(Ptr, u32, *mut Edid) -> i32,
-    read: I2cFn,
-    write: I2cFn,
-    id_of_output: unsafe extern "C" fn(Ptr, u32, *mut u32) -> i32,
-    id_of_name: unsafe extern "C" fn(*const c_char, *mut u32) -> i32,
+struct PowerSetting {
+    setting: Guid,
+    length: u32,
+    state: u32,
 }
 
-fn api() -> Result<&'static Api, String> {
-    static API: OnceLock<Result<Api, String>> = OnceLock::new();
-    API.get_or_init(|| unsafe {
-        let lib = LoadLibraryExW(wide("nvapi64.dll").as_ptr(), std::ptr::null_mut(), 0x800);
-        if lib.is_null() {
-            return Err(tr("NVIDIA driver not found.", "No se encontró el controlador de NVIDIA.").into());
-        }
-        let q = GetProcAddress(lib, c"nvapi_QueryInterface".as_ptr());
-        if q.is_null() {
-            return Err(tr("The NVIDIA driver is not supported.", "El controlador de NVIDIA no es compatible.").into());
-        }
-        let q: unsafe extern "C" fn(u32) -> Ptr = std::mem::transmute(q);
-        let get = |id: u32| {
-            let p = q(id);
-            if p.is_null() { Err(tr("The NVIDIA driver does not offer DDC access.", "El controlador de NVIDIA no ofrece acceso DDC.").to_string()) } else { Ok(p) }
-        };
-        let init: unsafe extern "C" fn() -> i32 = std::mem::transmute(get(0x0150_E828)?);
-        if init() != 0 {
-            return Err(tr("NVAPI could not be started.", "No se pudo iniciar NVAPI.").into());
-        }
-        Ok(Api {
-            gpus: std::mem::transmute(get(0xE5AC_921F)?),
-            outputs: std::mem::transmute(get(0xE3E8_9B6F)?),
-            edid: std::mem::transmute(get(0x37D3_2E69)?),
-            read: std::mem::transmute(get(0x2FDE_12C5)?),
-            write: std::mem::transmute(get(0xE812_EB07)?),
-            id_of_output: std::mem::transmute(get(0x08F2_BAB4)?),
-            id_of_name: std::mem::transmute(get(0xAE45_7190)?),
-        })
-    })
-    .as_ref()
-    .map_err(Clone::clone)
-}
-
-/// DDC connection to one specific Xiaomi.
-pub struct Nvidia {
-    /// NVIDIA's identifier for the display; tells identical monitors apart.
-    pub key: u32,
-    gpu: Ptr,
-    mask: u32,
-    read: I2cFn,
-    write: I2cFn,
-    addr: Option<u8>,
-}
-
-impl Nvidia {
-    pub fn same_port(&self, o: &Self) -> bool {
-        (self.key, self.gpu, self.mask) == (o.key, o.gpu, o.mask)
-    }
-
-    /// Every connected Xiaomi, from left to right. Never talks to other monitors.
-    pub fn all() -> Result<Vec<Self>, String> {
-        let api = api()?;
-        let mut found = Vec::new();
-        unsafe {
-            let (mut list, mut n) = ([std::ptr::null_mut(); 64], 0);
-            if (api.gpus)(list.as_mut_ptr(), &mut n) != 0 {
-                return Err(tr("No NVIDIA graphics card found.", "No se encontró una tarjeta NVIDIA.").into());
-            }
-            for &gpu in &list[..n.clamp(0, 64) as usize] {
-                let mut active = 0;
-                if (api.outputs)(gpu, &mut active) != 0 {
-                    continue;
-                }
-                for mask in (0..32).map(|b| 1u32 << b).filter(|m| active & m != 0) {
-                    let mut e = Edid { version: 3 << 16 | 272, data: [0; 256], size: 0, id: 0, offset: 0 };
-                    if (api.edid)(gpu, mask, &mut e) == 0
-                        && e.data[..12] == [0, 255, 255, 255, 255, 255, 255, 0, 0x61, 0xA9, 0xB2, 0x27]
-                    {
-                        let mut key = 0;
-                        if (api.id_of_output)(gpu, mask, &mut key) != 0 || key == 0 {
-                            key = mask; // no identifier: good enough to tell them apart in this session
-                        }
-                        found.push(Nvidia { key, gpu, mask, read: api.read, write: api.write, addr: None });
-                    }
-                }
+/// Runs `f` whenever the screens turn on again: after sleep, standby or a lock screen that turned them off.
+pub fn on_screens_on(f: impl Fn() + Send + Sync + 'static) {
+    struct Watch(Box<dyn Fn() + Send + Sync>, std::sync::atomic::AtomicBool);
+    unsafe extern "system" fn changed(context: *const c_void, _: u32, s: *const PowerSetting) -> u32 {
+        use std::sync::atomic::Ordering::SeqCst;
+        let w = &*context.cast::<Watch>();
+        if !s.is_null() && (*s).length >= 4 {
+            match (*s).state {
+                0 => w.1.store(true, SeqCst),
+                1 if w.1.swap(false, SeqCst) => (w.0)(),
+                _ => {}
             }
         }
-        if found.is_empty() {
-            return Err(tr("Xiaomi G Pro 27i not found. Check that it is on and connected to the NVIDIA card.", "No se encontró el Xiaomi G Pro 27i. Revisa que esté encendido y conectado a la tarjeta NVIDIA.").into());
-        }
-        let screens = screens();
-        found.sort_by_key(|m| screens.iter().find(|s| s.key == m.key).map_or(i32::MAX, |s| s.x));
-        Ok(found)
+        0
     }
+    // Both live as long as the program.
+    let context: *const Watch = Box::leak(Box::new(Watch(Box::new(f), false.into())));
+    let to = Box::leak(Box::new(Subscription { callback: changed, context: context.cast() }));
+    let session_display = Guid(0x2B84_C20E, 0xAD23, 0x4DDF, [0x93, 0xDB, 0x05, 0xFF, 0xBD, 0x7E, 0xFC, 0xA5]);
+    let mut handle = std::ptr::null_mut();
+    unsafe { PowerSettingRegisterNotification(&session_display, 2, to, &mut handle) };
+}
 
-    fn info(&self, addr: u8, data: &mut [u8]) -> I2cInfo {
-        I2cInfo {
-            version: 3 << 16 | 64,
-            display_mask: self.mask,
-            is_ddc: 1,
-            dev_addr: addr,
-            reg_addr: std::ptr::null_mut(),
-            reg_size: 0,
-            data: data.as_mut_ptr(),
-            size: data.len() as u32,
-            speed: 0xFFFF,
-            speed_khz: 0,
-            port: 0,
-            port_set: 0,
-        }
+// ---------------------------------------------------------------- Updates
+
+pub const REPO: &str = "koge97/Xiaomi-G-Pro-27i-Controller";
+
+/// Version of the latest release on GitHub. The only time the program uses the network, and only when asked to.
+pub fn latest_version() -> Res<String> {
+    let body = download("api.github.com", &format!("/repos/{REPO}/releases/latest")).unwrap_or_default();
+    match tag(&body) {
+        Some(v) => Ok(v),
+        None => fail(1, tr("GitHub did not answer. Try again later.", "GitHub no respondió. Inténtalo más tarde.")),
     }
 }
 
-impl Bus for Nvidia {
-    fn write(&mut self, payload: &[u8]) -> bool {
-        let mut f = ddc::frame(payload);
-        let mut reg = f[1];
-        let mut i = self.info(0x6E, &mut f[2..]);
-        i.reg_addr = &mut reg;
-        i.reg_size = 1;
-        unsafe { (self.write)(self.gpu, &mut i) == 0 }
-    }
+fn tag(json: &str) -> Option<String> {
+    let v = json.split_once("\"tag_name\"")?.1.split('"').nth(1)?.trim_start_matches('v');
+    numbers(v).map(|_| v.to_string())
+}
 
-    fn read(&mut self, buf: &mut [u8]) -> bool {
-        if let Some(a) = self.addr {
-            buf.fill(0);
-            let mut i = self.info(a, buf);
-            return unsafe { (self.read)(self.gpu, &mut i) == 0 };
+fn numbers(v: &str) -> Option<Vec<u32>> {
+    let n: Option<Vec<u32>> = v.split('.').map(|p| p.parse().ok()).collect();
+    n.filter(|n| n.len() == 3)
+}
+
+pub fn newer(v: &str, than: &str) -> bool {
+    numbers(v) > numbers(than)
+}
+
+fn download(server: &str, path: &str) -> Option<String> {
+    struct Handle(Ptr);
+    impl Drop for Handle {
+        fn drop(&mut self) {
+            unsafe { WinHttpCloseHandle(self.0) };
         }
-        // Depending on the driver, the read address is 6F or 6E: the first valid reply settles it.
-        let mut any = false;
-        for a in [0x6F, 0x6E] {
-            let mut t = vec![0; buf.len()];
-            let mut i = self.info(a, &mut t);
-            if unsafe { (self.read)(self.gpu, &mut i) } == 0 {
-                let good = ddc::reply(&t).is_some();
-                if good || !any {
-                    buf.copy_from_slice(&t);
-                }
-                any = true;
-                if good {
-                    self.addr = Some(a);
-                    break;
-                }
+    }
+    let own = |h: Ptr| (!h.is_null()).then_some(Handle(h));
+    let null = std::ptr::null;
+    unsafe {
+        let session = own(WinHttpOpen(wide("control-xiaomi").as_ptr(), 4, null(), null(), 0))?;
+        WinHttpSetTimeouts(session.0, 5000, 5000, 5000, 8000);
+        let server = own(WinHttpConnect(session.0, wide(server).as_ptr(), 443, 0))?;
+        let https = 0x0080_0000;
+        let r = own(WinHttpOpenRequest(server.0, wide("GET").as_ptr(), wide(path).as_ptr(), null(), null(), std::ptr::null_mut(), https))?;
+        if WinHttpSendRequest(r.0, null(), 0, std::ptr::null_mut(), 0, 0, 0) == 0 || WinHttpReceiveResponse(r.0, std::ptr::null_mut()) == 0 {
+            return None;
+        }
+        let (mut status, mut n) = (0u32, 4u32);
+        let number = 19 | 0x2000_0000;
+        WinHttpQueryHeaders(r.0, number, null(), (&mut status as *mut u32).cast(), &mut n, std::ptr::null_mut());
+        let (mut body, mut part) = (Vec::new(), [0u8; 4096]);
+        while status == 200 && body.len() < 1 << 20 {
+            let mut n = 0;
+            if WinHttpReadData(r.0, part.as_mut_ptr(), part.len() as u32, &mut n) == 0 || n == 0 {
+                break;
             }
+            body.extend(&part[..n as usize]);
         }
-        any
+        String::from_utf8(body).ok()
     }
 }
 
 // ---------------------------------------------------------------- Lock shared with xiaomi-ld
 
-pub struct BusLock(Ptr);
+pub struct Lock(Ptr);
 
-impl BusLock {
-    pub fn acquire() -> Result<Self, String> {
+impl Lock {
+    pub fn acquire() -> Res<Self> {
         let name = wide(r"Local\XiaomiGPro27iDdcBusLock_v2");
         unsafe {
             let mut h = CreateMutexW(std::ptr::null_mut(), 0, name.as_ptr());
@@ -231,19 +233,19 @@ impl BusLock {
                 h = OpenMutexW(0x0010_0001, 0, name.as_ptr());
             }
             if h.is_null() {
-                return Err(tr("Access to the monitor could not be reserved.", "No se pudo reservar el acceso al monitor.").into());
+                return fail(1, tr("Access to the monitor could not be reserved.", "No se pudo reservar el acceso al monitor."));
             }
             match WaitForSingleObject(h, 10_000) {
-                0 | 0x80 => Ok(BusLock(h)),
+                0 | 0x80 => Ok(Lock(h)),
                 _ => {
                     CloseHandle(h);
-                    Err(tr("Another program is using the monitor. Try again.", "Otro programa está usando el monitor. Inténtalo de nuevo.").into())
+                    fail(1, tr("Another program is using the monitor. Try again.", "Otro programa está usando el monitor. Inténtalo de nuevo."))
                 }
             }
         }
     }
 }
-impl Drop for BusLock {
+impl Drop for Lock {
     fn drop(&mut self) {
         unsafe {
             ReleaseMutex(self.0);
@@ -254,9 +256,9 @@ impl Drop for BusLock {
 
 /// With a single Xiaomi it uses the same file as xiaomi-ld, so both programs agree.
 /// With several, each monitor has its own.
-pub struct HandoffFile {
-    pub key: u32,
-    pub only: bool,
+struct HandoffFile {
+    key: u32,
+    only: bool,
 }
 
 impl HandoffFile {
@@ -273,14 +275,14 @@ impl HandoffFile {
         621_355_968_000_000_000 + now - unsafe { GetTickCount64() } as i64 * 10_000
     }
 }
-impl Handoff for HandoffFile {
-    fn active(&self) -> bool {
+impl Memory for HandoffFile {
+    fn taken(&self) -> bool {
         Self::path(&self.names()[0])
             .and_then(|p| std::fs::read_to_string(p).ok())
             .and_then(|s| s.trim().parse::<i64>().ok())
             .is_some_and(|t| (Self::boot() - t).abs() <= 150_000_000)
     }
-    fn set(&mut self, on: bool) {
+    fn remember(&mut self, on: bool) {
         for p in self.names().iter().filter_map(|n| Self::path(n)) {
             if on {
                 let _ = p.parent().map(std::fs::create_dir_all);
@@ -292,100 +294,14 @@ impl Handoff for HandoffFile {
     }
 }
 
-// ---------------------------------------------------------------- Windows displays and HDR
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-/// A Xiaomi as Windows sees it.
-#[derive(Clone, Debug)]
-pub struct Screen {
-    pub key: u32,
-    x: i32,
-    pub hdr: bool,
-    pub hdr_supported: bool,
-    target: [u32; 3],
-}
-
-fn ask(kind: u32, size: usize, target: [u32; 3]) -> Option<Vec<u32>> {
-    let mut b = vec![0u32; size / 4];
-    b[0] = kind;
-    b[1] = size as u32;
-    b[2..5].copy_from_slice(&target);
-    (unsafe { DisplayConfigGetDeviceInfo(b.as_mut_ptr().cast()) } == 0).then_some(b)
-}
-
-pub fn screens() -> Vec<Screen> {
-    const PATH: usize = 72 / 4;
-    const MODE: usize = 64 / 4;
-    let (mut np, mut nm) = (0, 0);
-    // u64 for alignment
-    let (mut paths, mut modes);
-    unsafe {
-        if GetDisplayConfigBufferSizes(2, &mut np, &mut nm) != 0 {
-            return vec![];
-        }
-        paths = vec![0u64; np as usize * PATH / 2];
-        modes = vec![0u64; nm as usize * MODE / 2];
-        if QueryDisplayConfig(2, &mut np, paths.as_mut_ptr().cast(), &mut nm, modes.as_mut_ptr().cast(), std::ptr::null_mut()) != 0 {
-            return vec![];
-        }
+    #[test]
+    fn versions() {
+        assert_eq!(tag(r#"{"id":1,"tag_name": "v0.10.2","name":"x"}"#).as_deref(), Some("0.10.2"));
+        assert_eq!((tag("{}"), tag(r#""tag_name":"nightly""#)), (None, None));
+        assert!(newer("0.10.0", "0.9.9") && !newer("0.7.0", "0.7.0") && !newer("0.6.9", "0.7.0"));
     }
-    let words = |v: &[u64]| v.iter().flat_map(|q| [*q as u32, (*q >> 32) as u32]).collect::<Vec<u32>>();
-    let (paths, modes) = (words(&paths), words(&modes));
-    let mut out = Vec::new();
-    for p in paths.chunks_exact(PATH).take(np as usize) {
-        let target = [p[5], p[6], p[7]];
-        if !ask(2, 420, target).is_some_and(|b| matches!(b[7], 0x27B2_A961 | 0x27B2_61A9)) {
-            continue;
-        }
-        let (hdr, hdr_supported) = match ask(15, 36, target) {
-            Some(b) => (b[8] == 2, b[5] & 0x10 != 0),
-            None => ask(9, 32, target).map_or((false, false), |b| (b[5] & 6 == 2, b[5] & 1 != 0)),
-        };
-        // \\.\DISPLAYn -> NVIDIA identifier
-        let mut key = 0;
-        if let (Some(b), Ok(api)) = (ask(1, 84, [p[0], p[1], p[2]]), api()) {
-            let mut name: Vec<u8> = b[5..].iter().flat_map(|w| [*w as u8, (*w >> 16) as u8]).take_while(|c| *c != 0).collect();
-            name.push(0);
-            unsafe { (api.id_of_name)(name.as_ptr().cast(), &mut key) };
-        }
-        let x = modes.get(p[3] as usize * MODE + 7).map_or(0, |x| *x as i32);
-        out.push(Screen { key, x, hdr, hdr_supported, target });
-    }
-    out
-}
-
-pub fn screen(key: u32) -> Option<Screen> {
-    let mut all = screens();
-    if let Some(i) = all.iter().position(|s| s.key == key) {
-        return Some(all.swap_remove(i));
-    }
-    // With a single Xiaomi there is no ambiguity, even if the identifiers do not match.
-    if all.len() == 1 { all.pop() } else { None }
-}
-
-/// Same as the HDR switch in Windows Settings, only for this monitor.
-pub fn set_hdr(key: u32, on: bool) -> Result<(), String> {
-    let s = screen(key).ok_or(tr("Windows does not list this monitor as an active display.", "Windows no muestra este monitor como pantalla activa."))?;
-    if s.hdr == on {
-        return Ok(());
-    }
-    if on && !s.hdr_supported {
-        return Err(tr("Windows does not offer HDR on this monitor. Turn HDR on in the monitor's menu.", "Windows no ofrece HDR en este monitor. Activa HDR en el menú del monitor.").into());
-    }
-    // 16: Windows 11 24H2 or later; 10: earlier versions.
-    let ok = [16, 10].iter().any(|kind| {
-        let mut b = [*kind, 24, s.target[0], s.target[1], s.target[2], on as u32];
-        unsafe { DisplayConfigSetDeviceInfo(b.as_mut_ptr().cast()) == 0 }
-    });
-    for _ in 0..30 {
-        if ok && screen(key).is_some_and(|s| s.hdr == on) {
-            return Ok(());
-        }
-        std::thread::sleep(std::time::Duration::from_millis(100));
-    }
-    Err(if on {
-        tr("Windows could not turn HDR on.", "Windows no pudo activar HDR.")
-    } else {
-        tr("Windows could not turn HDR off.", "Windows no pudo desactivar HDR.")
-    }
-    .into())
 }

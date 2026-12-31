@@ -42,6 +42,8 @@ No VCP exists for local dimming, HDR, overdrive, gamma, sharpness, DCR or the RG
 
 Missing from the list the monitor declares (capabilities), but present: 0B 0C 0E 1E 20 30 3E 53 62 68 6C 6E 70 77 7B CA CC DC F4.
 
+**Timing** (measured over DisplayPort at 180 Hz on an NVIDIA card): answers follow a rhythm of about 5.5 ms, one frame. Reading too early *or too late* returns noise instead of the answer, and reading again does not bring it back: the question has to be repeated. With a 2 ms pause before asking, waiting 6 ms worked 30 times out of 30, 8 ms only 11 and 25 ms less than half. The best wait probably changes with the refresh rate, so it is better to try several and keep the one that works.
+
 ## 2. Other MCCS commands
 
 07 timing report; 0C save settings; F3 request capabilities; C6/C8 read/write two-byte VCP codes.

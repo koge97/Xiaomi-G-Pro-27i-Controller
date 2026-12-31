@@ -1,26 +1,36 @@
 //! Interface language: Windows' own by default, or the one chosen in the app.
-use crate::shell;
+use crate::os;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 static SPANISH: AtomicBool = AtomicBool::new(false);
 
-#[link(name = "kernel32")]
-extern "system" {
-    fn GetUserDefaultUILanguage() -> u16;
-}
-
-/// 0 same as Windows, 1 English, 2 Spanish.
+/// 0 same as the system, 1 English, 2 Spanish.
 pub fn setting() -> i32 {
-    shell::read_setting("Language").filter(|v| *v <= 2).unwrap_or(0) as i32
+    os::read_setting("Language").filter(|v| *v <= 2).unwrap_or(0) as i32
 }
 
 pub fn load() {
-    let windows = || unsafe { GetUserDefaultUILanguage() } & 0x3FF == 0x0A;
     set(match setting() {
         1 => false,
         2 => true,
-        _ => windows(),
+        _ => system_is_spanish(),
     });
+}
+
+#[cfg(windows)]
+fn system_is_spanish() -> bool {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetUserDefaultUILanguage() -> u16;
+    }
+    let id = unsafe { GetUserDefaultUILanguage() };
+    id & 0x3FF == 0x0A
+}
+
+#[cfg(not(windows))]
+fn system_is_spanish() -> bool {
+    let first = ["LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|v| std::env::var(v).ok().filter(|s| !s.is_empty()));
+    first.is_some_and(|l| l.starts_with("es"))
 }
 
 pub fn set(spanish: bool) {

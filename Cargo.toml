@@ -1,13 +1,13 @@
 [package]
 name = "control-xiaomi"
-version = "0.6.0"
+version = "0.7.0"
 authors = ["Koge"]
 repository = "https://github.com/koge97/Xiaomi-G-Pro-27i-Controller"
 edition = "2021"
 license = "GPL-3.0-or-later"
 description = "Controls the Xiaomi G Pro 27i monitor over DDC/CI"
 
-[dependencies]
+[target.'cfg(windows)'.dependencies]
 slint = { version = "1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-femtovg", "accessibility", "system-tray", "raw-window-handle-06"] }
 raw-window-handle = "0.6"
 
