@@ -21,7 +21,7 @@ enum Page: Int, CaseIterable, Identifiable {
         case .image: tr("Brightness, contrast and HDR of the monitor.", "Brillo, contraste y HDR del monitor.")
         case .dimming: tr("Dims each zone of the backlight on its own, for deeper blacks next to bright lights.", "Atenúa cada zona de la retroiluminación por separado: negros más profundos junto a luces intensas.")
         case .input: tr("Which connection the monitor shows.", "Qué conexión muestra el monitor.")
-        case .general: tr("How the app starts and its language.", "Cómo se inicia la app y su idioma.")
+        case .general: tr("How the app starts, its panel and its language.", "Cómo se inicia la app, su panel y su idioma.")
         case .about: ""
         }
     }
@@ -106,7 +106,15 @@ struct MainWindow: View {
             if let now = engine.now {
                 Form {
                     Header(page: engine.page)
-                    if now.monitors.count > 1 { Section { MonitorPicker() } }
+                    if now.monitors.count > 1 { Section {
+                        MonitorPicker().pickerStyle(.segmented)
+                        LabeledContent {
+                            Button(tr("Identify", "Identificar")) { engine.ask(.identify) }.disabled(engine.busy)
+                        } label: {
+                            Text(tr("Which one is it?", "¿Cuál es?"))
+                            Text(tr("Its brightness changes for a second.", "Su brillo cambia durante un segundo."))
+                        }
+                    } }
                     switch engine.page {
                     case .image: ImagePage(now: now)
                     case .dimming: DimmingPage(now: now)
@@ -194,7 +202,8 @@ struct DimmingPage: View {
         Section {
             Toggle(isOn: Binding(get: { engine.keeps }, set: { engine.setKeeps($0) })) {
                 Text(tr("Keep my level", "Mantener mi nivel"))
-                Text(tr("The monitor forgets it when it sleeps or HDR changes.", "El monitor lo olvida al suspenderse o al cambiar el HDR."))
+                Text(tr("The monitor forgets it when it sleeps or HDR changes.", "El monitor lo olvida al suspenderse o al cambiar el HDR.")
+                    + (now.monitors.count > 1 ? tr(" The same level is kept on all your monitors.", " Se mantiene el mismo nivel en todos tus monitores.") : ""))
             }
             if engine.keeps {
                 kept(tr("In SDR", "En SDR"), false, engine.keptSdr)
@@ -241,6 +250,15 @@ struct GeneralPage: View {
         Section {
             Toggle(tr("Open at login", "Abrir al iniciar sesión"), isOn: Binding(get: { SMAppService.mainApp.status == .enabled }, set: setLogin))
             if let problem = engine.loginProblem { Text(problem).foregroundStyle(.orange) }
+        }
+        Section {
+            Picker(selection: Binding(get: { engine.panelAll }, set: { engine.setPanelAll($0) })) {
+                Text(tr("The chosen monitor", "El monitor elegido")).tag(false)
+                Text(tr("All monitors at once", "Todos los monitores a la vez")).tag(true)
+            } label: {
+                Text(tr("The menu bar panel controls", "El panel de la barra controla"))
+                Text(tr("With several Xiaomi connected.", "Con varios Xiaomi conectados."))
+            }
         }
         Section {
             Picker(tr("Language", "Idioma"), selection: Binding(get: { engine.language }, set: { engine.setLanguage($0) })) {

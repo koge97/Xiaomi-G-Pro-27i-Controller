@@ -12,6 +12,8 @@ bool xc_keeps(void);
 void xc_set_keeps(bool on, bool hdr, int32_t now);
 int32_t xc_kept(bool hdr);
 void xc_keep(bool hdr, int32_t level);
+bool xc_panel_all(void);
+void xc_set_panel_all(bool on);
 int32_t xc_language(void);
 void xc_set_language(uint32_t value);
 bool xc_spanish(void);

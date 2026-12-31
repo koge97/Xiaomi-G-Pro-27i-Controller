@@ -50,11 +50,13 @@ func takeShots() {
             e.setKeeps(true); await idle(); e.keep(hdr: true, 2); await idle(); say("keeping high in SDR, medium in HDR")
             e.ask(.hdr, 1); await idle(); try? await Task.sleep(for: .seconds(6)); await idle(); say("HDR on")
             e.ask(.hdr, 0); await idle(); try? await Task.sleep(for: .seconds(6)); await idle(); say("HDR off")
+            e.ask(.identify); await idle(); say("identified")
             e.setKeeps(false); await idle(); e.ask(.level, 0); await idle(); say("end")
             NSApp.terminate(nil)
         }
         return
     }
+    if env["XC_MULTI"] != nil { return several(started: Date()) }
     guard env["XC_SHOTS"] != nil else { return }
     Task { @MainActor in
         await idle()
@@ -108,6 +110,48 @@ func takeShots() {
             print("next one opens", MenuBar.shared.panel.isVisible)
             MenuBar.shared.hide(); try? await Task.sleep(for: .seconds(0.4))
             await idle()
+        }
+        NSApp.terminate(nil)
+    }
+}
+
+/// With CONTROL_XIAOMI_DEMO=2 and a HOME of its own: everything about having more than one.
+@MainActor
+private func several(started: Date) {
+    let e = Engine.shared
+    func say(_ what: String) {
+        let each = (e.now?.monitors ?? []).map { "[b\($0.brightness) c\($0.contrast) L\($0.level ?? -1) \($0.hdr == true ? "HDR" : "SDR")]" }.joined(separator: " ")
+        print(what, each, "problem", e.problem ?? "-")
+    }
+    Task { @MainActor in
+        await idle(); say("start after \(String(format: "%.1f", Date().timeIntervalSince(started))) s, keeps \(e.keeps) SDR \(e.keptSdr) HDR \(e.keptHdr):")
+        if ProcessInfo.processInfo.environment["XC_MULTI"] == "again" { return NSApp.terminate(nil) }
+        let second = e.now?.monitors.last?.key ?? 0
+        e.askAll(.level, 3); await idle(); say("all high")
+        e.ask(.level, 1, to: [second]); await idle(); say("second low, common \(e.now?.commonLevel ?? -1):")
+        for v in 20...45 { e.askAll(.brightness, UInt32(v)); try? await Task.sleep(for: .seconds(0.01)) }
+        await idle(); say("dragged all to 45")
+        e.ask(.brightness, 85, to: [second]); await idle(); say("second to 85, average \(e.now?.all(\.brightness) ?? -1):")
+        e.ask(.identify); await idle(); say("identified")
+        e.setKeeps(true); e.keep(hdr: false, 2); e.keep(hdr: true, 3); await idle(); say("keeping 2 in SDR, 3 in HDR")
+        e.askAll(.hdr, 1); await idle(); say("all in HDR")
+        e.ask(.hdr, 0, to: [second]); await idle(); say("second back in SDR, common \(String(describing: e.now?.commonHdr)):")
+        e.askAll(.hdr, 0); await idle(); say("all in SDR")
+        for dark in [false, true] {
+            NSApp.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            for all in [false, true] {
+                e.setPanelAll(all)
+                MenuBar.shared.toggle(); await idle()
+                await shoot(MenuBar.shared.panel, "multi-panel-\(all ? "all" : "one")\(dark ? "-dark" : "")")
+                MenuBar.shared.toggle(); try? await Task.sleep(for: .seconds(0.5))
+            }
+        }
+        NSApp.appearance = NSAppearance(named: .aqua)
+        e.showWindow(); await idle()
+        for page in [Page.image, .dimming, .general] {
+            e.page = page
+            try? await Task.sleep(for: .seconds(0.4))
+            await shoot(WindowKeeper.shared.window, "multi-\(page)")
         }
         NSApp.terminate(nil)
     }

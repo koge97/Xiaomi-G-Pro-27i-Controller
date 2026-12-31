@@ -22,6 +22,9 @@ pub enum Job {
     HdrSeen(bool),
     /// The monitor may have gone back to its own level: apply the kept one.
     Restore,
+    /// Changes the brightness for a moment, to tell which monitor this is. Only the Mac app asks for it.
+    #[allow(dead_code)]
+    Identify,
 }
 
 /// Work for a specific monitor. Monitor 0: the first one found.
@@ -29,6 +32,9 @@ pub type Task = (u32, Job);
 
 /// Time the monitor takes to answer again after switching between SDR and HDR.
 pub const SETTLE: Duration = Duration::from_millis(2500);
+
+/// How long a monitor being identified looks different.
+const BLINK: Duration = Duration::from_millis(1200);
 
 /// Of several queued changes of the same kind for one monitor, only the last matters.
 pub fn compact(tasks: Vec<Task>) -> Vec<Task> {
@@ -109,6 +115,12 @@ impl Hub {
         if self.order.contains(&key) { key } else { self.order.first().copied().unwrap_or(key) }
     }
 
+    /// Who a task is for. Restoring "monitor 0" means all of them: it is asked before knowing which there are.
+    #[cfg_attr(windows, allow(dead_code))]
+    pub fn targets(&self, (key, job): Task) -> Vec<u32> {
+        if key == 0 && job == Job::Restore { self.order.clone() } else { vec![self.resolve(key)] }
+    }
+
     /// Start over with this monitor next time.
     pub fn forget(&mut self, key: u32) {
         self.units.remove(&key);
@@ -146,6 +158,21 @@ impl Hub {
             Job::Brightness(v) => return m.set_brightness(v, hdr),
             Job::Contrast(v) => return m.set_contrast(v),
             Job::Input(i) => return m.set_input(i),
+            Job::Identify => {
+                let was = m.status()?.brightness;
+                let shown = m.set_brightness(if was < 40 { 100 } else { 0 }, hdr);
+                std::thread::sleep(BLINK);
+                // Whatever happened, it must not stay like that.
+                let mut back = m.set_brightness(was, hdr);
+                for _ in 0..3 {
+                    if back.is_ok() {
+                        break;
+                    }
+                    std::thread::sleep(BLINK);
+                    back = m.set_brightness(was, hdr);
+                }
+                return back.and(shown);
+            }
             Job::Toggle if m.status()?.level == Some(Level::Off) => Level::High,
             Job::Level(l) => l,
             _ => Level::Off,
@@ -253,6 +280,24 @@ pub fn quote(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn who() {
+        let hub = Hub { order: vec![7, 9], ..Hub::default() };
+        assert_eq!(hub.targets((0, Job::Restore)), [7, 9]);
+        assert_eq!(hub.targets((9, Job::Restore)), [9]);
+        assert_eq!(hub.targets((0, Job::Toggle)), [7]);
+    }
+
+    #[test]
+    fn identify_puts_the_brightness_back() {
+        let sim = crate::monitor::tests::Sim::new();
+        let monitor = Monitor::new(Box::new(crate::monitor::tests::Sim(sim.0.clone())), os::memory(0xFFFF_0001, false));
+        let mut hub = Hub { order: vec![1], ..Hub::default() };
+        hub.units.insert(1, Unit { monitor, product: 0x27B2, gpu: "", place: [0; 3] });
+        hub.run(1, Job::Identify).unwrap();
+        assert_eq!(hub.status(1).unwrap().brightness, 60);
+    }
 
     #[test]
     fn queue() {

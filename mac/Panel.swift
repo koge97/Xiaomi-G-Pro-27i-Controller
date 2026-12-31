@@ -66,19 +66,23 @@ struct Panel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(engine.modelName).font(.system(size: 13, weight: .bold))
+                Text(all ? tr("All monitors", "Todos los monitores") : engine.modelName).font(.system(size: 13, weight: .bold))
                 Spacer()
                 if engine.busy { ProgressView().controlSize(.mini) }
             }
             .frame(height: 18)
             .section()
             if let now = engine.now {
-                if now.monitors.count > 1 { MonitorPicker().pickerStyle(.segmented).labelsHidden().section() }
+                if now.monitors.count > 1 && !all { MonitorPicker().pickerStyle(.segmented).labelsHidden().section() }
                 VStack(spacing: 6) {
-                    Title(text: tr("Brightness", "Brillo"), value: "\(now.brightness)")
-                    ValueSlider(low: "sun.min.fill", high: "sun.max.fill", label: tr("Brightness", "Brillo"), value: now.brightness, binding: engine.binding(.brightness, now.brightness))
-                    Title(text: tr("Contrast", "Contraste"), value: "\(now.contrast)").padding(.top, 6)
-                    ValueSlider(low: "circle", high: "circle.lefthalf.filled", label: tr("Contrast", "Contraste"), value: now.contrast, binding: engine.binding(.contrast, now.contrast))
+                    if all { brightnesses(now) } else {
+                        Title(text: tr("Brightness", "Brillo"), value: "\(now.brightness)")
+                        ValueSlider(low: "sun.min.fill", high: "sun.max.fill", label: tr("Brightness", "Brillo"), value: now.brightness, binding: engine.binding(.brightness, now.brightness))
+                    }
+                    let contrast = all ? now.all(\.contrast) : now.contrast
+                    Title(text: tr("Contrast", "Contraste"), value: "\(contrast)").padding(.top, 6)
+                    ValueSlider(low: "circle", high: "circle.lefthalf.filled", label: tr("Contrast", "Contraste"), value: contrast,
+                                binding: all ? engine.binding(all: .contrast, contrast) : engine.binding(.contrast, contrast))
                 }
                 .section()
                 line
@@ -89,29 +93,18 @@ struct Panel: View {
                 .section()
                 line
                 VStack(spacing: 0) {
-                    Button { engine.hdr.wrappedValue.toggle() } label: {
+                    let hdr = all ? now.commonHdr : now.hdr
+                    Button { all ? engine.askAll(.hdr, hdr == true ? 0 : 1) : engine.hdr.wrappedValue.toggle() } label: {
                         HStack(spacing: 9) {
-                            RoundIcon(name: "sparkles.tv.fill", on: now.hdr == true)
+                            RoundIcon(name: "sparkles.tv.fill", on: hdr == true)
                             Text("HDR")
                             Spacer()
-                            Text(now.hdr == true ? tr("On", "Activado") : tr("Off", "Desactivado")).foregroundStyle(.secondary)
+                            Text(hdr == true ? tr("On", "Activado") : tr("Off", "Desactivado")).foregroundStyle(.secondary)
                         }
                     }
-                    .disabled(now.hdr == nil)
-                    Menu {
-                        ForEach(inputs, id: \.code) { i in
-                            Button { engine.changeInput(i.code) } label: { if i.code == now.input { Label(i.name, systemImage: "checkmark") } else { Text(i.name) } }
-                        }
-                    } label: {
-                        HStack(spacing: 9) {
-                            RoundIcon(name: "cable.connector", on: false)
-                            Text(tr("Input", "Entrada"))
-                            Spacer()
-                            Text(engine.inputName).foregroundStyle(.secondary)
-                            Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
-                        }
-                    }
-                    .menuStyle(.button).menuIndicator(.hidden)
+                    .disabled(hdr == nil)
+                    // One at a time, from the window: all at once could leave no screen to go back with.
+                    if !all { inputMenu(now) }
                 }
                 .buttonStyle(RowStyle())
                 .padding(.horizontal, 6).padding(.vertical, 5)
@@ -140,11 +133,54 @@ struct Panel: View {
         .environment(\.controlActiveState, .key)
     }
 
+    /// Driving all the monitors at once.
+    private var all: Bool { engine.panelAll && (engine.now?.monitors.count ?? 0) > 1 }
+
+    /// One slider for each monitor and another that moves them all.
+    @ViewBuilder private func brightnesses(_ now: Reading) -> some View {
+        Title(text: tr("Brightness", "Brillo"))
+        let common = now.all(\.brightness)
+        slider(tr("All", "Todos"), common, engine.binding(all: .brightness, common)).fontWeight(.semibold)
+        ForEach(Array(now.monitors.enumerated()), id: \.element.key) { i, m in
+            slider("Monitor \(i + 1)", m.brightness, Binding(get: { Double(m.brightness) }, set: {
+                let v = Int($0.rounded())
+                if v != m.brightness { engine.ask(.brightness, UInt32(v), to: [m.key]) }
+            }))
+            .disabled(!m.answers).opacity(m.answers ? 1 : 0.4)
+        }
+    }
+
+    private func slider(_ name: String, _ value: Int, _ binding: Binding<Double>) -> some View {
+        HStack(spacing: 8) {
+            Text(name).font(.system(size: 12)).frame(width: 62, alignment: .leading)
+            Slider(value: binding, in: 0...100).labelsHidden()
+                .accessibilityLabel(tr("Brightness", "Brillo") + ", " + name).accessibilityValue("\(value)")
+            Text("\(value)").font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary).frame(width: 24, alignment: .trailing)
+        }
+    }
+
+    private func inputMenu(_ now: Reading) -> some View {
+        Menu {
+            ForEach(inputs, id: \.code) { i in
+                Button { engine.changeInput(i.code) } label: { if i.code == now.input { Label(i.name, systemImage: "checkmark") } else { Text(i.name) } }
+            }
+        } label: {
+            HStack(spacing: 9) {
+                RoundIcon(name: "cable.connector", on: false)
+                Text(tr("Input", "Entrada"))
+                Spacer()
+                Text(engine.inputName).foregroundStyle(.secondary)
+                Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
+            }
+        }
+        .menuStyle(.button).menuIndicator(.hidden)
+    }
+
     private var line: some View { Divider().padding(.horizontal, 14).padding(.vertical, 2) }
 
     private func level(_ i: Int) -> some View {
-        let on = engine.now?.level == i
-        return Button { engine.ask(.level, UInt32(i)) } label: {
+        let on = (all ? engine.now?.commonLevel : engine.now?.level) == i
+        return Button { all ? engine.askAll(.level, UInt32(i)) : engine.ask(.level, UInt32(i)) } label: {
             VStack(spacing: 5) {
                 LevelPicture(level: i).frame(height: 38).clipShape(.rect(cornerRadius: 9))
                     .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(on ? AnyShapeStyle(.tint) : AnyShapeStyle(.white.opacity(0.18)), lineWidth: on ? 2.5 : 0.5) }
@@ -213,7 +249,7 @@ final class MenuBar: NSObject {
         update()
     }
 
-    func update() { item.button?.image = menuIcon(on: (Engine.shared.now?.level ?? 0) > 0) }
+    func update() { item.button?.image = menuIcon(on: Engine.shared.now?.monitors.contains { ($0.level ?? 0) > 0 } ?? false) }
 
     @objc func toggle() {
         if open { return hide() }

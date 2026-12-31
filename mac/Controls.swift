@@ -5,6 +5,11 @@ extension Engine {
     func binding(_ job: Job, _ value: Int) -> Binding<Double> {
         Binding(get: { Double(value) }, set: { let v = Int($0.rounded()); if v != value { self.ask(job, UInt32(v)) } })
     }
+    /// The same for all the monitors.
+    func binding(all job: Job, _ value: Int) -> Binding<Double> {
+        Binding(get: { Double(value) }, set: { let v = Int($0.rounded()); if v != value { self.askAll(job, UInt32(v)) } })
+    }
+    func askAll(_ job: Job, _ value: UInt32) { ask(job, value, to: now?.answering.map(\.key) ?? []) }
     var hdr: Binding<Bool> { Binding(get: { self.now?.hdr ?? false }, set: { self.ask(.hdr, $0 ? 1 : 0) }) }
     var modelName: String { now?.monitors.first { $0.key == now?.key }?.name ?? "Xiaomi G Pro 27i" }
     var inputName: String { inputs.first { $0.code == now?.input }?.name ?? tr("Unknown input", "Entrada desconocida") }
@@ -51,7 +56,7 @@ struct MonitorPicker: View {
     var body: some View {
         if let now = engine.now, now.monitors.count > 1 {
             Picker("Monitor", selection: Binding(get: { now.key }, set: { engine.choose($0) })) {
-                ForEach(Array(now.monitors.enumerated()), id: \.element) { i, m in Text("Monitor \(i + 1)").tag(m.key) }
+                ForEach(Array(now.monitors.enumerated()), id: \.element) { i, m in Text("Monitor \(i + 1)").tag(m.key).selectionDisabled(!m.answers) }
             }
         }
     }

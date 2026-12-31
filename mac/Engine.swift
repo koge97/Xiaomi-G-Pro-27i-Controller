@@ -3,23 +3,43 @@ import AppKit
 import SwiftUI
 
 enum Job: UInt32 {
-    case refresh, brightness, contrast, level, toggle, input, hdr, hdrSeen, restore
+    case refresh, brightness, contrast, level, toggle, input, hdr, hdrSeen, restore, identify
 }
 
 struct Monitor: Decodable, Identifiable, Hashable {
     let key: UInt32
     let name: String
-    var id: UInt32 { key }
-}
-
-struct Reading: Decodable {
-    var monitors: [Monitor]
-    var key: UInt32
+    /// If not, the rest means nothing.
+    let answers: Bool
     var brightness: Int
     var contrast: Int
     var input: Int
     var level: Int?
     var hdr: Bool?
+    var id: UInt32 { key }
+}
+
+struct Reading: Decodable {
+    var monitors: [Monitor]
+    /// The chosen one.
+    var key: UInt32
+
+    var one: Monitor? { monitors.first { $0.key == key } }
+    var brightness: Int { one?.brightness ?? 0 }
+    var contrast: Int { one?.contrast ?? 0 }
+    var input: Int { one?.input ?? 0 }
+    var level: Int? { one?.level }
+    var hdr: Bool? { one?.hdr }
+
+    var answering: [Monitor] { monitors.filter(\.answers) }
+    /// What they have in common, or the average.
+    func all(_ value: KeyPath<Monitor, Int>) -> Int {
+        let v = answering.map { $0[keyPath: value] }
+        return v.isEmpty ? 0 : Int((Double(v.reduce(0, +)) / Double(v.count)).rounded())
+    }
+    /// Nothing if they differ.
+    var commonLevel: Int? { Set(answering.map(\.level)).count == 1 ? answering[0].level : nil }
+    var commonHdr: Bool? { answering.contains { $0.hdr == nil } ? nil : answering.allSatisfy { $0.hdr == true } }
 }
 
 private struct Failure: Decodable {
@@ -52,6 +72,8 @@ final class Engine: ObservableObject {
     @Published var keeps = xc_keeps()
     @Published var keptSdr = Int(xc_kept(false))
     @Published var keptHdr = Int(xc_kept(true))
+    /// The panel drives all the monitors, or only the chosen one.
+    @Published var panelAll = xc_panel_all()
     @Published var language = Int(xc_language())
     // What the window remembers. (@State needs the whole of Xcode since macOS 27's SDK.)
     @Published var page = Page.image
@@ -62,9 +84,9 @@ final class Engine: ObservableObject {
     @Published var copied = false
 
     private var chosen: UInt32 = 0
-    private var waiting: [(job: Job, value: UInt32)] = []
+    private var waiting: [(key: UInt32, job: Job, value: UInt32)] = []
     private var again = false
-    private var lastHdr: Bool?
+    private var lastHdr: [UInt32: Bool] = [:]
     private let queue = DispatchQueue(label: "monitor", qos: .userInitiated)
 
     func start() {
@@ -74,24 +96,27 @@ final class Engine: ObservableObject {
         }
         for name in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
             workspace.addObserver(forName: name, object: nil, queue: .main) { _ in
-                MainActor.assumeIsolated { self.ask(.restore) }
+                MainActor.assumeIsolated { self.restore() }
             }
         }
-        ask(.restore)
+        restore()
     }
+
+    /// All the monitors, also those not seen yet.
+    private func restore() { ask(.restore, to: [0]) }
 
     /// A monitor came or went, or HDR changed here or in System Settings.
     private func screensChanged() {
-        let key = chosen
+        let keys = Array(lastHdr.keys)
         queue.async {
-            let hdr = xc_hdr(key)
+            let hdr = keys.map { ($0, xc_hdr($0)) }
             DispatchQueue.main.async {
-                if hdr >= 0, self.lastHdr != nil, self.lastHdr != (hdr == 1) {
-                    self.lastHdr = hdr == 1
-                    self.ask(.hdrSeen, UInt32(hdr))
-                } else {
-                    self.ask(.restore)
+                for (key, now) in hdr where now >= 0 && self.lastHdr[key] != (now == 1) {
+                    self.lastHdr[key] = now == 1
+                    self.ask(.hdrSeen, UInt32(now), to: [key])
                 }
+                // Also after that: the change may have reset the others.
+                self.restore()
             }
         }
     }
@@ -105,16 +130,20 @@ final class Engine: ObservableObject {
 
     func refresh() { ask(.refresh) }
 
-    /// Queues a change. Of several of the same kind, only the last one is sent.
-    func ask(_ job: Job, _ value: UInt32 = 0) {
-        waiting.removeAll { $0.job == job }
-        waiting.append((job, value))
-        switch job {
-        case .brightness: now?.brightness = Int(value)
-        case .contrast: now?.contrast = Int(value)
-        case .level: now?.level = Int(value)
-        case .hdr: now?.hdr = value != 0; lastHdr = value != 0
-        default: break
+    /// Queues a change, for the chosen monitor unless told otherwise. Of several of the same kind, only the last one is sent.
+    func ask(_ job: Job, _ value: UInt32 = 0, to keys: [UInt32]? = nil) {
+        for key in keys ?? [chosen] {
+            waiting.removeAll { $0.job == job && $0.key == key }
+            waiting.append((key, job, value))
+            if job == .hdr { lastHdr[key] = value != 0 }
+            guard let i = now?.monitors.firstIndex(where: { $0.key == key }) else { continue }
+            switch job {
+            case .brightness: now?.monitors[i].brightness = Int(value)
+            case .contrast: now?.monitors[i].contrast = Int(value)
+            case .level: now?.monitors[i].level = Int(value)
+            case .hdr: now?.monitors[i].hdr = value != 0
+            default: break
+            }
         }
         if !busy { next() }
     }
@@ -125,8 +154,8 @@ final class Engine: ObservableObject {
         waiting = []
         queue.async {
             var failed: String?
-            for (job, value) in work {
-                if let text = take(xc_run(key, job.rawValue, value)) { failed = decode(Failure.self, text)?.error }
+            for (to, job, value) in work {
+                if let text = take(xc_run(to, job.rawValue, value)) { failed = decode(Failure.self, text)?.error }
             }
             // While more changes are waiting, what the monitor says is already old.
             let more = DispatchQueue.main.sync { !self.waiting.isEmpty }
@@ -141,8 +170,8 @@ final class Engine: ObservableObject {
         if let text {
             now = decode(Reading.self, text)
             chosen = now?.key ?? chosen
-            lastHdr = now?.hdr
-            problem = failed ?? decode(Failure.self, text)?.error
+            for m in now?.monitors ?? [] { lastHdr[m.key] = m.hdr }
+            problem = failed ?? decode(Failure.self, text)?.error ?? silent
         } else {
             refresh()
         }
@@ -150,16 +179,27 @@ final class Engine: ObservableObject {
         keptHdr = Int(xc_kept(true))
     }
 
+    /// Which monitor does not answer while others do.
+    private var silent: String? {
+        guard let now, let i = now.monitors.firstIndex(where: { !$0.answers }) else { return nil }
+        return tr("Monitor \(i + 1) does not answer.", "El monitor \(i + 1) no responde.")
+    }
+
+    func setPanelAll(_ on: Bool) {
+        panelAll = on
+        xc_set_panel_all(on)
+    }
+
     func setKeeps(_ on: Bool) {
         keeps = on
         xc_set_keeps(on, now?.hdr ?? false, Int32(now?.level ?? -1))
-        ask(.restore)
+        restore()
     }
 
     func keep(hdr: Bool, _ level: Int) {
         xc_keep(hdr, Int32(level))
         if hdr { keptHdr = level } else { keptSdr = level }
-        ask(.restore)
+        restore()
     }
 
     func setLanguage(_ value: Int) {

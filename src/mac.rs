@@ -244,7 +244,15 @@ pub fn ports() -> Res<Vec<Port>> {
 const SKYLIGHT: &CStr = c"/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight";
 
 /// What macOS says, unless `--hdr` already did.
+/// One bit for each simulated monitor.
+#[cfg(feature = "demo")]
+static DEMO_HDR: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
 pub fn is_hdr(key: u32) -> Option<bool> {
+    #[cfg(feature = "demo")]
+    if std::env::var_os("CONTROL_XIAOMI_DEMO").is_some() {
+        return Some(DEMO_HDR.load(std::sync::atomic::Ordering::SeqCst) >> (key & 31) & 1 == 1);
+    }
     known_hdr().or_else(|| {
         let on: unsafe extern "C" fn(u32) -> bool = private(SKYLIGHT, c"SLSDisplayIsHDRModeEnabled")?;
         screens().iter().any(|s| s.id == key).then(|| unsafe { on(key) })
@@ -252,6 +260,12 @@ pub fn is_hdr(key: u32) -> Option<bool> {
 }
 
 pub fn set_hdr(key: u32, on: bool) -> Res<()> {
+    #[cfg(feature = "demo")]
+    if std::env::var_os("CONTROL_XIAOMI_DEMO").is_some() {
+        let bit = 1 << (key & 31);
+        if on { DEMO_HDR.fetch_or(bit, std::sync::atomic::Ordering::SeqCst) } else { DEMO_HDR.fetch_and(!bit, std::sync::atomic::Ordering::SeqCst) };
+        return Ok(());
+    }
     let set: Option<unsafe extern "C" fn(u32, bool, i32, i32) -> i32> = private(SKYLIGHT, c"SLSDisplaySetHDRModeEnabled");
     if let Some(set) = set.filter(|_| screens().iter().any(|s| s.id == key)) {
         unsafe { set(key, on, 0, 0) };

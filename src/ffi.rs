@@ -1,5 +1,5 @@
 //! What the Swift side calls. Texts go as UTF-8 JSON and are returned to `xc_free`.
-use crate::fail::{Fail, Res};
+use crate::fail::{fail, Fail, Res, NOT_FOUND};
 use crate::hub::{self, quote, Hub, Job};
 use crate::protocol::Level;
 use crate::{cli, lang, os};
@@ -43,26 +43,48 @@ pub extern "C" fn xc_cli() -> i32 {
     cli::main(&std::env::args().skip(1).collect::<Vec<_>>())
 }
 
+/// All the monitors, and the one chosen: another if that one does not answer.
 fn state(hub: &mut Hub, key: u32) -> Res<String> {
     hub.scan()?;
     let key = hub.resolve(key);
-    let s = hub.status(key).inspect_err(|_| hub.forget(key))?;
-    let monitors: Vec<_> = hub.order.iter().map(|&k| format!("{{\"key\": {k}, \"name\": {}}}", quote(hub.name(k)))).collect();
-    let hdr = os::is_hdr(key).map_or("null".into(), |h| h.to_string());
-    let level = s.level.map_or("null".into(), |l| (l as i32).to_string());
-    Ok(format!(
-        "{{\"monitors\": [{}], \"key\": {key}, \"brightness\": {}, \"contrast\": {}, \"input\": {}, \"level\": {level}, \"hdr\": {hdr}}}",
-        monitors.join(", "), s.brightness, s.contrast, s.input
-    ))
+    let (mut rows, mut answered, mut problem) = (vec![], vec![], None);
+    for k in hub.order.clone() {
+        let s = match hub.status(k) {
+            Ok(s) => {
+                answered.push(k);
+                Some(s)
+            }
+            Err(e) => {
+                hub.forget(k);
+                if problem.is_none() || k == key {
+                    problem = Some(e);
+                }
+                None
+            }
+        };
+        let hdr = os::is_hdr(k).map_or("null".into(), |h| h.to_string());
+        let level = s.as_ref().and_then(|s| s.level).map_or("null".into(), |l| (l as i32).to_string());
+        let (b, c, i) = s.as_ref().map_or((0, 0, 0), |s| (s.brightness, s.contrast, s.input));
+        rows.push(format!(
+            "{{\"key\": {k}, \"name\": {}, \"answers\": {}, \"brightness\": {b}, \"contrast\": {c}, \"input\": {i}, \"level\": {level}, \"hdr\": {hdr}}}",
+            quote(hub.name(k)), s.is_some()
+        ));
+    }
+    let shown = if answered.contains(&key) { Some(key) } else { answered.first().copied() };
+    match (shown, problem) {
+        (Some(key), _) => Ok(format!("{{\"monitors\": [{}], \"key\": {key}}}", rows.join(", "))),
+        (None, Some(e)) => Err(e),
+        (None, None) => fail(NOT_FOUND, lang::tr("Xiaomi G Pro 27i not found.", "No se encontró el Xiaomi G Pro 27i.")),
+    }
 }
 
-/// Everything there is to show about a monitor. Takes a moment: not for the main thread.
+/// Everything there is to show about the monitors. Takes a moment: not for the main thread.
 #[no_mangle]
 pub extern "C" fn xc_state(key: u32) -> *mut c_char {
     text(with(|h| state(h, key).unwrap_or_else(|e| failure(&e))))
 }
 
-/// Does one thing. Null if it went well.
+/// Does one thing. Null if it went well. Restoring (8) with key 0 is for all the monitors.
 #[no_mangle]
 pub extern "C" fn xc_run(key: u32, job: u32, value: u32) -> *mut c_char {
     let on = value != 0;
@@ -75,14 +97,18 @@ pub extern "C" fn xc_run(key: u32, job: u32, value: u32) -> *mut c_char {
         6 => Job::Hdr(on),
         7 => Job::HdrSeen(on),
         8 => Job::Restore,
+        9 => Job::Identify,
         _ => Job::Refresh,
     };
     with(|h| {
-        let key = h.resolve(key);
-        match h.run(key, job) {
-            Ok(()) => std::ptr::null_mut(),
-            Err(e) => text(failure(&e)),
+        if job == Job::Restore {
+            if let Err(e) = h.scan() {
+                return text(failure(&e));
+            }
         }
+        // One that fails does not leave the others out.
+        let failed = h.targets((key, job)).into_iter().filter_map(|k| h.run(k, job).err()).last();
+        failed.map_or(std::ptr::null_mut(), |e| text(failure(&e)))
     })
 }
 
@@ -122,6 +148,17 @@ pub extern "C" fn xc_kept(hdr: bool) -> i32 {
 #[no_mangle]
 pub extern "C" fn xc_keep(hdr: bool, level: i32) {
     hub::keep(hdr, Level::from_index(level));
+}
+
+/// The menu bar panel drives all the monitors at once.
+#[no_mangle]
+pub extern "C" fn xc_panel_all() -> bool {
+    os::read_setting("PanelAll") == Some(1)
+}
+
+#[no_mangle]
+pub extern "C" fn xc_set_panel_all(on: bool) {
+    os::write_setting("PanelAll", on as u32);
 }
 
 /// 0 same as the system, 1 English, 2 Spanish.

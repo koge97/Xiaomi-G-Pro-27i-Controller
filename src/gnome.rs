@@ -66,9 +66,11 @@ fn worker(rx: Receiver<Task>) {
         let (mut error, mut switched) = (None, false);
         let scan = hub.scan();
         for (key, job) in jobs {
-            match hub.run(hub.resolve(key), job) {
-                Ok(()) => switched |= matches!(job, Job::Input(_)),
-                Err(e) => error = Some((e.text, e.code)),
+            for key in hub.targets((key, job)) {
+                match hub.run(key, job) {
+                    Ok(()) => switched |= matches!(job, Job::Input(_)),
+                    Err(e) => error = Some((e.text, e.code)),
+                }
             }
         }
         if switched {
