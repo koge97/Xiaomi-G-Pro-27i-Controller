@@ -96,7 +96,7 @@ Every command also works in Spanish (`estado`, `brillo`, `contraste`, `local alt
 
 **GNOME app (in development):** a native window made with GTK 4 and libadwaita, with a tray icon, for Ubuntu 26.04 or later. It has only been tried with a simulated monitor so far. It also adds brightness, contrast and local dimming to Quick Settings, with an extension for GNOME 48 to 50 (tested on 50): open the app menu, **Add to Quick Settings**. After installing the package, sign out and back in first. `sh linux/deb.sh` builds the package, which also sets the permissions, so it does not need `sudo` to run.
 
-**Mac app (in development):** a native SwiftUI app with a menu bar panel, for Apple Silicon and macOS 14 or later. Tested on an M5 with macOS 27 at 180 Hz, including local dimming and HDR. `sh mac/build.sh` builds it with Xcode's command line tools and Rust. It uses display functions Apple does not document, so a macOS update could break it.
+**Mac app (in development):** a native SwiftUI app with a menu bar panel, with Liquid Glass, for Apple Silicon and macOS 26 or later. Tested on an M5 with macOS 27 at 180 Hz, including local dimming and HDR. `sh mac/build.sh` builds it with Xcode's command line tools and Rust. It uses display functions Apple does not document, so a macOS update could break it.
 
 **Good to know**
 

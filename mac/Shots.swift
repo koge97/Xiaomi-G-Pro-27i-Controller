@@ -2,25 +2,29 @@
 import AppKit
 import SwiftUI
 
-private typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+private typealias Capture = @convention(c) (CGRect, CFArray, UInt32) -> Unmanaged<CGImage>?
+
+/// Glass needs something behind it: a backdrop of our own, never the user's desktop.
+@MainActor private let backdrop: NSWindow = {
+    let w = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
+    w.contentView = NSHostingView(rootView: MeshGradient(width: 3, height: 3, points: [[0, 0], [0.5, 0], [1, 0], [0, 0.5], [0.6, 0.4], [1, 0.5], [0, 1], [0.5, 1], [1, 1]],
+                                                         colors: [.indigo, .blue, .cyan, .purple, .pink, .orange, .blue, .teal, .indigo]))
+    return w
+}()
 
 @MainActor
-private func shoot(_ window: NSWindow, _ name: String) {
-    guard let id = UInt32(exactly: window.windowNumber), let dir = ProcessInfo.processInfo.environment["XC_SHOTS"], let f = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else { return }
-    // Only this window, at full resolution, shadow included.
-    guard let image = unsafeBitCast(f, to: Capture.self)(.null, 8, id, 8)?.takeRetainedValue() else { return print("no image", name) }
+private func shoot(_ window: NSWindow, _ name: String) async {
+    backdrop.setFrame(window.frame.insetBy(dx: -40, dy: -40), display: true)
+    backdrop.level = window.level
+    backdrop.order(.below, relativeTo: window.windowNumber)
+    try? await Task.sleep(for: .seconds(1))
+    guard let dir = ProcessInfo.processInfo.environment["XC_SHOTS"], let f = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImageFromArray") else { return }
+    // Front to back, by window number.
+    var ids = [window, backdrop].map { UnsafeRawPointer(bitPattern: UInt($0.windowNumber)) }
+    let list = CFArrayCreate(nil, &ids, ids.count, nil)!
+    guard let image = unsafeBitCast(f, to: Capture.self)(.null, list, 0)?.takeRetainedValue() else { return print("no image", name) }
     try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(dir)/\(name).png"))
     print(name, image.width, image.height)
-}
-
-@MainActor
-private func button(_ view: NSView?) -> NSButton? {
-    guard let view else { return nil }
-    if let found = view as? NSButton { return found }
-    for v in view.subviews {
-        if let found = button(v) { return found }
-    }
-    return nil
 }
 
 @MainActor
@@ -56,20 +60,19 @@ func takeShots() {
             NSApp.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
             let end = dark ? "-dark" : ""
             e.showWindow()
-            for (i, name) in ["monitor", "general", "about"].enumerated() {
-                e.tab = i
-                try? await Task.sleep(for: .seconds(1))
-                if let w = NSApp.windows.first(where: { $0.isVisible && $0.styleMask.contains(.titled) }) { shoot(w, name + end) }
+            await idle()
+            for page in Page.allCases {
+                e.page = page
+                try? await Task.sleep(for: .seconds(0.4))
+                await shoot(WindowKeeper.shared.window, "\(page)" + end)
             }
-            let bar = NSApp.windows.filter { $0.className.contains("StatusBar") && $0.isVisible && $0.frame.minY > 0 }
-            let icon = button(bar.first?.contentView)
-            print("icon:", icon?.className ?? "none", icon?.action?.description ?? "no action")
-            if let icon, let action = icon.action { NSApp.sendAction(action, to: icon.target, from: icon) } else { icon?.performClick(nil) }
-            try? await Task.sleep(for: .seconds(1.5))
-            for w in NSApp.windows where w.isVisible { print("  ", w.className, w.frame) }
-            if let w = NSApp.windows.first(where: { $0.isVisible && $0.frame.width == 300 }) { shoot(w, "panel" + end) }
-            if let w = bar.first(where: { $0.isVisible }) { shoot(w, "icon" + end) }
-            button(bar.first?.contentView)?.performClick(nil)
+            WindowKeeper.shared.window.close()
+            MenuBar.shared.toggle()
+            await idle()
+            print("panel", MenuBar.shared.panel.isVisible, MenuBar.shared.panel.frame)
+            await shoot(MenuBar.shared.panel, "panel" + end)
+            MenuBar.shared.toggle()
+            print("panel closed", !MenuBar.shared.panel.isVisible)
             await idle()
         }
         NSApp.terminate(nil)

@@ -46,7 +46,7 @@ private func decode<T: Decodable>(_ type: T.Type, _ text: String) -> T? {
 final class Engine: ObservableObject {
     static let shared = Engine()
 
-    @Published var now: Reading?
+    @Published var now: Reading? { didSet { MenuBar.shared.update() } }
     @Published var problem: String?
     @Published var busy = false
     @Published var keeps = xc_keeps()
@@ -54,12 +54,9 @@ final class Engine: ObservableObject {
     @Published var keptHdr = Int(xc_kept(true))
     @Published var language = Int(xc_language())
     // What the window remembers. (@State needs the whole of Xcode since macOS 27's SDK.)
-    @Published var tab = 0
+    @Published var page = Page.image
     @Published var loginProblem: String?
     @Published var copied = false
-
-    /// Set by the menu bar icon, the only view that is always there.
-    var openWindow: (() -> Void)?
 
     private var chosen: UInt32 = 0
     private var waiting: [(job: Job, value: UInt32)] = []
@@ -96,11 +93,7 @@ final class Engine: ObservableObject {
         }
     }
 
-    func showWindow() {
-        NSApp.setActivationPolicy(.regular)
-        openWindow?()
-        NSApp.activate(ignoringOtherApps: true)
-    }
+    func showWindow() { WindowKeeper.shared.show() }
 
     func choose(_ key: UInt32) {
         chosen = key
@@ -170,6 +163,7 @@ final class Engine: ObservableObject {
         xc_set_language(UInt32(value))
         spanish = xc_spanish()
         language = value
+        NSApp.mainMenu = menu()
     }
 
     func copyDiagnostics() {
@@ -195,6 +189,7 @@ final class Engine: ObservableObject {
             "El monitor dejará de mostrar este Mac. Si no hay nada conectado ahí, vuelve con el joystick: Entrada → \(from).")
         alert.addButton(withTitle: tr("Switch", "Cambiar"))
         alert.addButton(withTitle: tr("Cancel", "Cancelar"))
+        MenuBar.shared.hide()
         NSApp.activate(ignoringOtherApps: true)
         if alert.runModal() == .alertFirstButtonReturn { ask(.input, UInt32(code)) }
         objectWillChange.send()
