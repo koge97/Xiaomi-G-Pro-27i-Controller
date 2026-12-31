@@ -30,7 +30,11 @@ private struct RoundIcon: View {
 /// A row that lights up under the pointer, like a menu's.
 private struct RowStyle: ButtonStyle {
     // Written out: "@State" needs the whole of Xcode since macOS 27's SDK.
+    #if DEMO
+    private let hover = State(initialValue: true) // to see it in the self-portraits
+    #else
     private let hover = State(initialValue: false)
+    #endif
 
     func makeBody(configuration: Configuration) -> some View { Row(hover: hover, pressed: configuration.isPressed, label: configuration.label) }
 
@@ -38,11 +42,18 @@ private struct RowStyle: ButtonStyle {
         let hover: State<Bool>
         let pressed: Bool
         let label: L
+        @Environment(\.colorScheme) private var scheme
+
+        /// A plain colour: glass tones down the semantic ones until they can hardly be seen.
+        private var light: Color {
+            let strength = pressed ? 0.3 : hover.wrappedValue ? 0.18 : 0
+            return scheme == .dark ? Color(.sRGB, white: 1, opacity: strength) : Color(.sRGB, white: 0, opacity: strength * 0.8)
+        }
 
         var body: some View {
             label.frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
                 .padding(.horizontal, 8).padding(.vertical, 3)
-                .background(.primary.opacity(pressed ? 0.16 : hover.wrappedValue ? 0.09 : 0), in: .rect(cornerRadius: 10))
+                .background(light, in: .rect(cornerRadius: 10))
                 .contentShape(.rect)
                 .onHover { hover.wrappedValue = $0 }
         }
@@ -180,6 +191,7 @@ final class MenuBar: NSObject {
     private var clicks: Any?
     /// What was last asked for; `panelOpen`, which the view follows, comes a moment later.
     private var open = false
+    private var closedByClick = Date.distantPast
     private(set) lazy var panel: NSPanel = {
         let p = FloatingPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
         let host = NSHostingController(rootView: Panel().environmentObject(Engine.shared))
@@ -203,7 +215,18 @@ final class MenuBar: NSObject {
 
     func update() { item.button?.image = menuIcon(on: (Engine.shared.now?.level ?? 0) > 0) }
 
-    @objc func toggle() { open ? hide() : show() }
+    @objc func toggle() {
+        if open { return hide() }
+        // The icon belongs to another process: a click on it also counts as a click elsewhere, which has
+        // just closed the panel. The same click must not open it again.
+        if Date().timeIntervalSince(closedByClick) > 0.35 { show() }
+    }
+
+    func clickedElsewhere() {
+        guard open else { return }
+        closedByClick = Date()
+        hide()
+    }
 
     private func fade(to alpha: CGFloat, _ time: TimeInterval, then: @escaping @MainActor () -> Void = {}) {
         NSAnimationContext.runAnimationGroup({ context in
@@ -230,7 +253,7 @@ final class MenuBar: NSObject {
         button.highlight(true)
         if let clicks { NSEvent.removeMonitor(clicks) }
         // Clicks in other programs; ours arrive as the panel losing the focus.
-        clicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { _ in MainActor.assumeIsolated { self.hide() } }
+        clicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { _ in MainActor.assumeIsolated { self.clickedElsewhere() } }
     }
 
     func hide() {

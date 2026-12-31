@@ -94,6 +94,14 @@ func takeShots() {
             MenuBar.shared.hide()
             try? await Task.sleep(for: .seconds(0.4))
             print("closed again", !MenuBar.shared.panel.isVisible)
+            // One click on the icon while open: seen as a click elsewhere and as a click on the icon.
+            MenuBar.shared.toggle(); try? await Task.sleep(for: .seconds(0.5))
+            MenuBar.shared.clickedElsewhere(); try? await Task.sleep(for: .seconds(0.05)); MenuBar.shared.toggle()
+            try? await Task.sleep(for: .seconds(0.5))
+            print("icon click closes", !MenuBar.shared.panel.isVisible)
+            MenuBar.shared.toggle(); try? await Task.sleep(for: .seconds(0.5))
+            print("next one opens", MenuBar.shared.panel.isVisible)
+            MenuBar.shared.hide(); try? await Task.sleep(for: .seconds(0.4))
             await idle()
         }
         NSApp.terminate(nil)
