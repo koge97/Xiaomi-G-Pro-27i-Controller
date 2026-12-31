@@ -43,6 +43,14 @@ It follows the Windows 11 design language, so it feels like part of the system:
 
 A native SwiftUI app with **Liquid Glass**: a menu bar panel laid out like the system's own, and a settings window like System Settings. It has the same local dimming, brightness, contrast, HDR and input controls, and keeps your level too. Keyboard shortcuts are only on Windows for now.
 
+## And on GNOME, experimental
+
+<div align="center">
+<img src="docs/img/gnome-window.png" width="262" alt="GNOME app window"> <img src="docs/img/gnome-panel.png" width="310" alt="Brightness and local dimming in GNOME's Quick Settings"> <img src="docs/img/gnome-panel-dark.png" width="310" alt="Local dimming levels in Quick Settings, dark style">
+</div>
+
+A GTK 4 and libadwaita window that follows your accent colour and light or dark style, and an extension that adds brightness, contrast and local dimming to **Quick Settings**, next to the volume. These pictures were taken with a simulated monitor: it has not been tried with a real one yet.
+
 ## Features
 
 - **Local dimming from the PC:** Off, Low, Medium and High. Windows offers no way to do this.
