@@ -5,11 +5,13 @@ mod ddc;
 mod engine;
 mod flyout;
 mod hotkeys;
+mod lang;
 mod shell;
 mod win;
 
 use engine::{Dimming, Engine, Status};
 use hotkeys::Action;
+use lang::tr;
 use slint::{CloseRequestResponse, ComponentHandle, Global, Model, ModelRc, Timer, TimerMode, Weak};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -22,8 +24,13 @@ use win::{BusLock, HandoffFile, Nvidia};
 
 type Link = Engine<Nvidia, HandoffFile>;
 
-const LEVELS: [(Dimming, &str); 4] =
-    [(Dimming::Off, "off"), (Dimming::Low, "bajo"), (Dimming::Medium, "medio"), (Dimming::High, "alto")];
+/// Level and its name on the command line (English, Spanish).
+const LEVELS: [(Dimming, &str, &str); 4] = [
+    (Dimming::Off, "off", "off"),
+    (Dimming::Low, "low", "bajo"),
+    (Dimming::Medium, "medium", "medio"),
+    (Dimming::High, "high", "alto"),
+];
 const INPUTS: [(u8, &str); 4] = [(0x0F, "dp1"), (0x10, "dp2"), (0x11, "hdmi1"), (0x12, "hdmi2")];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -34,17 +41,17 @@ enum Job {
     Dimming(Dimming),
     Input(u8),
     Hdr(bool),
-    /// El HDR cambió, por esta app o por fuera (Win+Alt+B, un juego...).
+    /// HDR changed, through this app or elsewhere (Win+Alt+B, a game...).
     HdrSeen(bool),
 }
 
-/// Trabajo para un monitor concreto. Monitor 0: el primero que haya.
+/// Work for a specific monitor. Monitor 0: the first one found.
 type Task = (u32, Job);
 
-/// Tiempo que el monitor tarda en volver a responder tras cambiar entre SDR y HDR.
+/// Time the monitor takes to answer again after switching between SDR and HDR.
 const SETTLE: Duration = Duration::from_millis(2500);
 
-/// Conexiones abiertas y lo que hace falta recordar de cada monitor.
+/// Open connections and what must be remembered about each monitor.
 #[derive(Default)]
 struct Hub {
     order: Vec<u32>,
@@ -54,7 +61,7 @@ struct Hub {
 }
 
 impl Hub {
-    /// Actualiza la lista de monitores conectados.
+    /// Updates the list of connected monitors.
     fn scan(&mut self) -> Result<(), String> {
         let found = Nvidia::all().inspect_err(|_| {
             self.order.clear();
@@ -83,7 +90,7 @@ impl Hub {
         if !self.links.contains_key(&key) {
             self.scan()?;
         }
-        self.links.get_mut(&key).ok_or("Ese monitor ya no está conectado.".into())
+        self.links.get_mut(&key).ok_or(tr("That monitor is no longer connected.", "Ese monitor ya no está conectado.").into())
     }
 
     fn run(&mut self, key: u32, job: Job) -> Result<(), String> {
@@ -115,7 +122,7 @@ impl Hub {
         self.auto_dimming(key, on)
     }
 
-    /// Con la opción activada: Alto en HDR y, al volver a SDR, el nivel que había antes.
+    /// With the option on: High in HDR and, back in SDR, the previous level.
     fn auto_dimming(&mut self, key: u32, hdr: bool) -> Result<(), String> {
         if !shell::auto_dimming() {
             return Ok(());
@@ -139,7 +146,7 @@ impl Hub {
     }
 }
 
-/// Estado de cada monitor, para el panel que los muestra todos. None: no respondió.
+/// State of every monitor, for the flyout that shows them all. None: no answer.
 fn read_all(hub: &mut Hub, selected: u32, status: &Result<Status, String>) -> Vec<Option<Status>> {
     let order = hub.order.clone();
     order.iter().map(|&k| if k == selected { status.as_ref().ok().copied() } else { hub.status(k).ok() }).collect()
@@ -149,7 +156,7 @@ fn dimming_index(d: Option<Dimming>) -> i32 {
     LEVELS.iter().position(|l| Some(l.0) == d).map_or(-1, |i| i as i32)
 }
 
-/// Nivel común a todos los monitores que respondieron, o -1 si no coinciden.
+/// Level shared by every monitor that answered, or -1 if they differ.
 fn common_dimming(all: &[Option<Status>]) -> i32 {
     let mut levels = all.iter().flatten().map(|s| dimming_index(s.dimming));
     let first = levels.next().unwrap_or(-1);
@@ -164,13 +171,13 @@ fn auto_level(hdr: bool, before: Option<Dimming>) -> Dimming {
     if hdr { Dimming::High } else { before.unwrap_or(Dimming::Off) }
 }
 
-/// De varios cambios del mismo tipo en cola para un monitor solo importa el último.
+/// Of several queued changes of the same kind for one monitor, only the last matters.
 fn compact(tasks: Vec<Task>) -> Vec<Task> {
     let kind = |t: &Task| (t.0, std::mem::discriminant(&t.1));
     (0..tasks.len()).filter(|&i| !tasks[i + 1..].iter().any(|t| kind(t) == kind(&tasks[i]))).map(|i| tasks[i]).collect()
 }
 
-/// Avisa cuando el HDR de algún Xiaomi cambia, sea quien sea el que lo cambie.
+/// Reports when HDR changes on any Xiaomi, whoever changed it.
 fn watch_hdr(send: impl Fn(Task)) {
     let mut last: HashMap<u32, bool> = HashMap::new();
     loop {
@@ -183,19 +190,19 @@ fn watch_hdr(send: impl Fn(Task)) {
     }
 }
 
-/// Sube con cada cambio hecho en la interfaz. Una lectura empezada antes no debe pisarlo.
+/// Goes up with every change made in the interface. A read started earlier must not overwrite it.
 static EDITS: AtomicU32 = AtomicU32::new(0);
 
 thread_local! {
     static ON_ACTION: RefCell<Option<Box<dyn Fn(Action)>>> = const { RefCell::new(None) };
 }
 
-/// Monitor elegido en la interfaz.
+/// Monitor chosen in the interface.
 static SELECTED: AtomicU32 = AtomicU32::new(0);
-/// Monitores en el orden en que se muestran.
+/// Monitors in display order.
 static KEYS: Mutex<Vec<u32>> = Mutex::new(Vec::new());
 
-/// Aplica lo mismo al estado de la ventana y al del panel.
+/// Applies the same thing to the state of the window and of the flyout.
 #[derive(Clone)]
 struct Views(Weak<App>, Weak<Flyout>, Weak<Tray>);
 
@@ -259,7 +266,7 @@ fn worker(rx: Receiver<Task>, views: Views) {
                 if fresh {
                     let names: Vec<_> = (1..=order.len()).map(|i| format!("Monitor {i}").into()).collect();
                     m.set_names(names.as_slice().into());
-                    // Sustituir la lista recrea los deslizadores: solo si algo cambió.
+                    // Replacing the list recreates the sliders: only do it if something changed.
                     if m.get_levels().iter().ne(levels.iter().copied()) {
                         m.set_levels(levels.as_slice().into());
                     }
@@ -280,15 +287,28 @@ fn worker(rx: Receiver<Task>, views: Views) {
             });
             if let Some(t) = v.2.upgrade() {
                 t.set_tip(match &status {
-                    Ok(s) => format!("Xiaomi G Pro 27i\nBrillo {} % · Contraste {} %", s.brightness, s.contrast).into(),
-                    Err(_) => "Xiaomi G Pro 27i\nSin conexión".into(),
+                    Ok(s) => t!("Xiaomi G Pro 27i\nBrightness {}% · Contrast {}%", "Xiaomi G Pro 27i\nBrillo {} % · Contraste {} %", s.brightness, s.contrast).into(),
+                    Err(_) => tr("Xiaomi G Pro 27i\nNot connected", "Xiaomi G Pro 27i\nSin conexión").into(),
                 });
             }
         });
     }
 }
 
-const HELP: &str = "Uso: control-xiaomi [orden]
+const HELP: &str = "Usage: control-xiaomi [command]
+  (no command)           opens the window and leaves the icon in the tray
+  --tray                 tray icon only
+  status                 shows the current values
+  brightness 0-100
+  contrast 0-100
+  local off|low|medium|high
+  input dp1|dp2|hdmi1|hdmi2
+  hdr on|off
+With several Xiaomi monitors, prefix \"monitor N\" (1 = leftmost):
+  control-xiaomi monitor 2 brightness 60
+Commands also work in Spanish: estado, brillo, contraste, entrada...";
+
+const HELP_ES: &str = "Uso: control-xiaomi [orden]
   (sin orden)            abre la ventana y deja el icono en la bandeja
   --bandeja              solo el icono de la bandeja
   estado                 muestra los valores actuales
@@ -298,52 +318,75 @@ const HELP: &str = "Uso: control-xiaomi [orden]
   entrada dp1|dp2|hdmi1|hdmi2
   hdr on|off
 Con varios Xiaomi, antepone \"monitor N\" (1 = el de más a la izquierda):
-  control-xiaomi monitor 2 brillo 60";
+  control-xiaomi monitor 2 brillo 60
+Las órdenes también funcionan en inglés: status, brightness, contrast, input...";
 
 fn parse(args: &[String]) -> Option<Job> {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let percent = |v: &str| v.parse().ok().filter(|v| *v <= 100);
     match args[..] {
-        ["estado"] => Some(Job::Refresh),
-        ["brillo", v] => percent(v).map(Job::Brightness),
-        ["contraste", v] => percent(v).map(Job::Contrast),
-        ["local", v] => LEVELS.iter().find(|l| l.1 == v).map(|l| Job::Dimming(l.0)),
+        ["status" | "estado"] => Some(Job::Refresh),
+        ["brightness" | "brillo", v] => percent(v).map(Job::Brightness),
+        ["contrast" | "contraste", v] => percent(v).map(Job::Contrast),
+        ["local", v] => LEVELS.iter().find(|l| l.1 == v || l.2 == v).map(|l| Job::Dimming(l.0)),
         ["hdr", "on"] => Some(Job::Hdr(true)),
         ["hdr", "off"] => Some(Job::Hdr(false)),
-        ["entrada", v] => INPUTS.iter().find(|i| i.1 == v).map(|i| Job::Input(i.0)),
+        ["input" | "entrada", v] => INPUTS.iter().find(|i| i.1 == v).map(|i| Job::Input(i.0)),
         _ => None,
     }
 }
 
+/// The reply uses the language of the command. None: the words are the same in both.
+fn spanish(args: &[String]) -> Option<bool> {
+    args.iter().find_map(|a| match a.as_str() {
+        "status" | "brightness" | "contrast" | "input" | "low" | "medium" | "high" | "--help" => Some(false),
+        "estado" | "brillo" | "contraste" | "entrada" | "bajo" | "medio" | "alto" | "--ayuda" => Some(true),
+        _ => None,
+    })
+}
+
 fn cli(args: &[String]) -> Result<(), String> {
+    if let Some(es) = spanish(args) {
+        lang::set(es);
+    }
+    let help = tr(HELP, HELP_ES);
+    if matches!(args, [a] if a == "--help" || a == "--ayuda") {
+        println!("{help}");
+        return Ok(());
+    }
     let (n, args) = match args {
-        [m, n, rest @ ..] if m == "monitor" => (n.parse().ok().filter(|n| *n > 0).ok_or(HELP)?, rest),
+        [m, n, rest @ ..] if m == "monitor" => (n.parse().ok().filter(|n| *n > 0).ok_or(help)?, rest),
         _ => (1usize, args),
     };
-    let job = parse(args).ok_or(HELP)?;
+    let job = parse(args).ok_or(help)?;
     let mut hub = Hub::default();
     hub.scan()?;
     let total = hub.order.len();
-    let key = *hub.order.get(n - 1).ok_or(format!("Solo hay {total} Xiaomi conectado(s)."))?;
+    let key = *hub.order.get(n - 1).ok_or_else(|| t!("Only {total} Xiaomi connected.", "Solo hay {total} Xiaomi conectado(s)."))?;
     if let Job::Hdr(on) = job {
-        // Si la app está abierta, ella ajusta el local dimming automático.
+        // If the app is running, it takes care of automatic local dimming.
         win::set_hdr(key, on)?;
         std::thread::sleep(SETTLE);
     } else {
         hub.run(key, job)?;
     }
     if matches!(job, Job::Input(_)) {
-        println!("Cambio de entrada enviado.");
+        println!("{}", tr("Input change sent.", "Cambio de entrada enviado."));
         return Ok(());
     }
     let s = hub.status(key)?;
-    let level = LEVELS.iter().find(|l| Some(l.0) == s.dimming).map_or("no reconocido", |l| l.1);
-    let input = INPUTS.iter().find(|i| i.0 == s.input).map_or("desconocida", |i| i.1);
+    let level = LEVELS.iter().find(|l| Some(l.0) == s.dimming).map_or(tr("unknown", "no reconocido"), |l| tr(l.1, l.2));
+    let input = INPUTS.iter().find(|i| i.0 == s.input).map_or(tr("unknown", "desconocida"), |i| i.1);
     let hdr = if is_hdr(key) { "HDR" } else { "SDR" };
     if total > 1 {
-        print!("monitor {n} de {total} | ");
+        print!("{}", t!("monitor {n} of {total} | ", "monitor {n} de {total} | "));
     }
-    println!("brillo {} | contraste {} | local dimming {level} | entrada {input} | {hdr}", s.brightness, s.contrast);
+    println!("{}", t!(
+        "brightness {} | contrast {} | local dimming {level} | input {input} | {hdr}",
+        "brillo {} | contraste {} | local dimming {level} | entrada {input} | {hdr}",
+        s.brightness,
+        s.contrast
+    ));
     Ok(())
 }
 
@@ -352,7 +395,7 @@ fn show_window(a: &App) {
     finish_window(a.as_weak(), 100);
 }
 
-/// Al arrancar, la ventana tarda unos instantes en existir: reintenta hasta tenerla.
+/// At startup the window takes a moment to exist: retry until it does.
 fn finish_window(a: Weak<App>, tries: u32) {
     let Some(app) = a.upgrade() else { return };
     if shell::hwnd(app.window()).is_some() {
@@ -386,7 +429,7 @@ fn run_action(a: Action, m: &Monitor, flyout: &flyout::Controller) {
     }
 }
 
-/// Página de atajos: muestra, graba y borra combinaciones.
+/// Shortcuts page: shows, records and clears combinations.
 struct Shortcuts {
     app: Weak<App>,
     keys: hotkeys::Hotkeys,
@@ -395,13 +438,13 @@ struct Shortcuts {
 }
 
 impl Shortcuts {
-    /// Registra los atajos guardados y actualiza la página.
+    /// Registers the saved shortcuts and updates the page.
     fn apply(&self) {
         let list = self.list.borrow().clone();
         let ok = self.keys.apply(list.clone());
         let Some(app) = self.app.upgrade() else { return };
         let rows: Vec<HotkeyRow> = hotkeys::ACTIONS.iter().zip(&list).zip(ok).map(|((a, c), ok)| HotkeyRow {
-            title: a.2.into(),
+            title: tr(a.2, a.3).into(),
             combo: c.map(hotkeys::name).unwrap_or_default().into(),
             taken: !ok,
         }).collect();
@@ -418,12 +461,12 @@ impl Shortcuts {
     }
     fn record(self: &Rc<Self>, i: usize) {
         let Some(app) = self.app.upgrade() else { return };
-        self.keys.apply(vec![]); // que los atajos actuales no se disparen al grabar
+        self.keys.apply(vec![]); // so current shortcuts do not fire while recording
         app.global::<Hotkeys>().set_recording(i as i32);
         let me = Rc::downgrade(self);
         self.timer.start(TimerMode::Repeated, Duration::from_millis(15), move || {
             let Some(me) = me.upgrade() else { return };
-            // Solo escucha el teclado con esta ventana delante.
+            // Only listens to the keyboard while this window is in front.
             let front = me.app.upgrade().is_some_and(|a| shell::is_front(a.window()));
             let c = if front { hotkeys::pressed() } else { None };
             if c.is_some() {
@@ -439,7 +482,8 @@ impl Shortcuts {
 
 fn main() -> Result<(), slint::PlatformError> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let tray_only = args == ["--bandeja"];
+    let tray_only = args == ["--tray"] || args == ["--bandeja"];
+    lang::load();
     if !args.is_empty() && !tray_only {
         win::attach_console();
         if let Err(e) = cli(&args) {
@@ -448,7 +492,7 @@ fn main() -> Result<(), slint::PlatformError> {
         }
         return Ok(());
     }
-    // Una sola copia: la segunda solo pide a la primera que muestre su ventana.
+    // Single instance: the second one only asks the first to show its window.
     let Some(instance) = shell::Instance::first(!tray_only) else { return Ok(()) };
 
     let app = App::new()?;
@@ -472,7 +516,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let send = move |j: Job| t(SELECTED.load(SeqCst), j);
 
     let bind = |m: Monitor| {
-        // Refleja el cambio en las dos ventanas al momento y lo envía al monitor.
+        // Shows the change in both windows at once and sends it to the monitor.
         let change = |apply: fn(&Monitor, i32), job: fn(i32) -> Job| {
             let (v, s) = (views.clone(), send.clone());
             move |x: i32| {
@@ -534,7 +578,7 @@ fn main() -> Result<(), slint::PlatformError> {
             if m.get_names().row_count() < 2 {
                 m.set_all_dimming(x);
             } else if m.get_all_dimming() != x {
-                m.set_all_dimming(-1); // ya no coinciden todos
+                m.set_all_dimming(-1); // they no longer all match
             }
         }, |x| Job::Dimming(LEVELS[x.clamp(0, 3) as usize].0)));
         m.on_set_input(change(|_, _| (), |x| Job::Input(x as u8)));
@@ -554,7 +598,7 @@ fn main() -> Result<(), slint::PlatformError> {
         m.on_set_auto_dimming(move |on| {
             shell::write_setting("AutoDimming", on as u32);
             v.each(|m| m.set_auto_dimming(shell::auto_dimming()));
-            // Si ya está en HDR, aplicarlo ahora.
+            // If already in HDR, apply it now.
             if on && is_hdr(SELECTED.load(SeqCst)) {
                 EDITS.fetch_add(1, SeqCst);
                 s(Job::Dimming(Dimming::High));
@@ -596,7 +640,7 @@ fn main() -> Result<(), slint::PlatformError> {
         let _ = slint::quit_event_loop();
     });
 
-    // Los atajos llegan en su propio hilo; la acción se ejecuta en el de la interfaz.
+    // Shortcuts arrive on their own thread; the action runs on the interface thread.
     ON_ACTION.with(|c| {
         let (a, f) = (app.as_weak(), flyout.clone());
         *c.borrow_mut() = Some(Box::new(move |action| {
@@ -620,7 +664,6 @@ fn main() -> Result<(), slint::PlatformError> {
         list: RefCell::new(hotkeys::load()),
         timer: Timer::default(),
     });
-    shortcuts.apply();
     let h = app.global::<Hotkeys>();
     let s = shortcuts.clone();
     h.on_record(move |i| s.record(i as usize));
@@ -628,6 +671,27 @@ fn main() -> Result<(), slint::PlatformError> {
     h.on_clear(move |i| {
         s.set(i as usize, None);
         s.apply();
+    });
+    let (v, s, k) = (views.clone(), send.clone(), shortcuts.clone());
+    let language = move || {
+        if let Some(a) = v.0.upgrade() {
+            a.global::<Lang>().set_es(lang::es());
+            a.global::<Lang>().set_setting(lang::setting());
+        }
+        if let Some(p) = v.1.upgrade() {
+            p.global::<Lang>().set_es(lang::es());
+        }
+        if let Some(t) = v.2.upgrade() {
+            t.global::<Lang>().set_es(lang::es());
+        }
+        k.apply();
+        s(Job::Refresh);
+    };
+    language();
+    app.global::<Lang>().on_choose(move |l| {
+        shell::write_setting("Language", l as u32);
+        lang::load();
+        language();
     });
     app.set_version(env!("CARGO_PKG_VERSION").into());
 
@@ -641,7 +705,7 @@ fn main() -> Result<(), slint::PlatformError> {
     });
 
     shell::themed_menus();
-    // El icono sigue el tema de la barra de tareas.
+    // The icon follows the taskbar theme.
     let (t, shown) = (tray.as_weak(), Rc::new(Cell::new(None)));
     let theme = move || {
         let dark = shell::taskbar_dark();
@@ -678,7 +742,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn nivel_comun() {
+    fn shared_level() {
         let s = |d| Some(Status { brightness: 50, contrast: 50, input: 15, dimming: Some(d) });
         assert_eq!(common_dimming(&[s(Dimming::High), s(Dimming::High)]), 3);
         assert_eq!(common_dimming(&[s(Dimming::High), None]), 3);
@@ -687,7 +751,7 @@ mod tests {
     }
 
     #[test]
-    fn cola_y_ordenes() {
+    fn queue_and_commands() {
         use Job::*;
         assert_eq!(
             compact(vec![(1, Brightness(1)), (1, Contrast(5)), (2, Brightness(9)), (1, Brightness(2)), (1, Refresh), (1, Brightness(3))]),
@@ -698,7 +762,13 @@ mod tests {
         assert_eq!((p("hdr on"), p("hdr off"), p("hdr")), (Some(Hdr(true)), Some(Hdr(false)), None));
         use crate::Dimming as D;
         assert_eq!((auto_level(true, Some(D::Low)), auto_level(false, Some(D::Low)), auto_level(false, None)), (D::High, D::Low, D::Off));
-        assert_eq!(p("--bandeja"), None);
+        assert_eq!((p("--bandeja"), p("--tray")), (None, None));
+        for (en, es) in [("status", "estado"), ("brightness 40", "brillo 40"), ("contrast 7", "contraste 7"), ("local low", "local bajo"),
+            ("local medium", "local medio"), ("local high", "local alto"), ("input dp1", "entrada dp1")] {
+            assert!(p(en).is_some() && p(en) == p(es), "{en}");
+        }
+        let l = |s: &str| spanish(&s.split(' ').map(String::from).collect::<Vec<_>>());
+        assert_eq!((l("status"), l("monitor 2 brillo 60"), l("local alto"), l("hdr on")), (Some(false), Some(true), Some(true), None));
         assert_eq!(p("local alto"), Some(Dimming(crate::Dimming::High)));
         assert_eq!(p("entrada hdmi2"), Some(Input(0x12)));
         assert_eq!((p("brillo 101"), p("brillo"), p("entrada vga")), (None, None, None));

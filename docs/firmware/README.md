@@ -1,29 +1,29 @@
-# Análisis del firmware
+# Firmware analysis
 
-Qué hay dentro del Xiaomi G Pro 27i (`P27QBA-RGPGL`, EDID `XMI27B2`, firmware 1.0.07) y cómo funciona.
+What is inside the Xiaomi G Pro 27i (`P27QBA-RGPGL`, EDID `XMI27B2`, firmware 1.0.07) and how it works.
 
-| Documento | Contenido |
+| Document | Contents |
 |---|---|
-| [FIRMWARE.md](FIRMWARE.md) | Estructura, arranque, local dimming, HDR, overdrive, modos de imagen, EEPROM, EDID, luz trasera y actualización |
-| [COMANDOS-PC.md](COMANDOS-PC.md) | Comandos que el monitor acepta desde el PC, y cuáles no se deben usar |
-| [MENU-OSD.md](MENU-OSD.md) | Menú reconstruido y textos de funciones que no aparecen en él |
+| [FIRMWARE.md](FIRMWARE.md) | Structure, boot, local dimming, HDR, overdrive, picture modes, EEPROM, EDID, back light and updates |
+| [PC-COMMANDS.md](PC-COMMANDS.md) | Commands the monitor accepts from the PC, and which ones must not be used |
+| [OSD-MENU.md](OSD-MENU.md) | Reconstructed menu and texts of features that do not appear in it |
 
-## Descubrimientos principales
+## Main findings
 
-- **Windows no ve el local dimming.** No hay ningún código DDC/CI estándar para manejarlo; solo comandos del fabricante que escriben registros del chip.
-- **El cambio es temporal.** Esos registros no actualizan el ajuste guardado, así que el menú del monitor puede mostrar otro nivel.
-- **Con el local dimming apagado en el menú, el monitor entra en HDR sin él.** Si se enciende por software, al volver a SDR se apaga (medido en el monitor).
-- **Fast, Faster y Fastest usan la misma tabla de overdrive.** Solo cambia la ganancia, que también sube con los Hz. Standard lo apaga.
-- **El modo Estándar viene en DCI-P3**, no en sRGB.
-- **180 Hz solo por DisplayPort.** HDMI llega a 144 Hz.
-- **"Combinación de colores"** pone la luz trasera del color promedio de la pantalla.
-- **Quedan restos de otras funciones y modelos:** Picture-in-Picture, pantalla dividida, MPRT y USB-C, sin nada que los active.
+- **Windows cannot see local dimming.** No standard DDC/CI code controls it, only vendor commands that write chip registers.
+- **The change is temporary.** Those registers do not update the saved setting, so the monitor's menu may show another level.
+- **With local dimming off in the menu, the monitor enters HDR without it.** If software turns it on, going back to SDR turns it off (measured on the monitor).
+- **Fast, Faster and Fastest use the same overdrive table.** Only the gain changes, and it also rises with the refresh rate. Standard turns overdrive off.
+- **Standard mode ships in DCI-P3**, not sRGB.
+- **180 Hz over DisplayPort only.** HDMI reaches 144 Hz.
+- **"Colour combination"** sets the back light to the average colour of the screen.
+- **Leftovers of other features and models:** Picture-in-Picture, split screen, MPRT and USB-C, with nothing that turns them on.
 
-## Cómo se hizo
+## How it was done
 
-1. Volcado de la memoria flash del propio monitor, solo en modo lectura.
-2. Descompresión del programa principal (CPU AEON R2) y análisis en Ghidra.
-3. Contraste de las tablas principales con el binario.
-4. Lecturas por DDC/CI en el monitor para confirmar lo que se pudo.
+1. Dump of the monitor's own flash memory, read-only.
+2. Decompression of the main program (AEON R2 CPU) and analysis in Ghidra.
+3. Cross-check of the main tables against the binary.
+4. DDC/CI reads on the monitor to confirm whatever could be confirmed.
 
-El volcado, el código descompilado y los gráficos **no se publican**: son propiedad de sus fabricantes y un volcado puede contener datos únicos de cada unidad. No los pidas en las incidencias.
+The dump, the decompiled code and the graphics are **not published**: they belong to their manufacturers, and a dump may contain data unique to each unit. Please do not ask for them in the issues.

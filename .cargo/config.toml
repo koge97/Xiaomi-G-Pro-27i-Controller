@@ -1,3 +1,3 @@
-# Compila sin Visual Studio: Rust GNU + el dlltool portatil de w64devkit.
+# Builds without Visual Studio: Rust GNU + the portable dlltool from w64devkit.
 [target.x86_64-pc-windows-gnu]
 rustflags = ["-Cdlltool=C:/Tools/w64devkit/bin/dlltool.exe"]

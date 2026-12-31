@@ -1,10 +1,10 @@
 import { Button, Palette, ScrollView, Slider, Spinner } from "std-widgets.slint";
 
-// Colores de WinUI 3 (tema claro y oscuro).
+// WinUI 3 colours (light and dark themes).
 global Theme {
     out property <bool> dark: Palette.color-scheme == ColorScheme.dark;
     out property <color> window: dark ? #202020 : #f3f3f3;
-    // Semitransparentes, como en WinUI: dejan ver Mica o el acrílico.
+    // Semi-transparent, as in WinUI: they let Mica or acrylic show through.
     out property <color> card: dark ? #ffffff0d : #ffffffb3;
     out property <color> dialog: dark ? #2b2b2b : #fbfbfb;
     out property <color> card-hover: dark ? #ffffff18 : #f9f9f980;
@@ -26,7 +26,15 @@ export global Hotkeys {
     callback clear(int);
 }
 
-// Estado compartido. Cada ventana tiene su copia y Rust las mantiene iguales.
+// Interface language. Rust sets it in every window.
+export global Lang {
+    in-out property <bool> es;
+    in-out property <int> setting; // 0 same as Windows, 1 English, 2 Spanish
+    callback choose(int);
+    public pure function t(en: string, es: string) -> string { root.es ? es : en }
+}
+
+// Shared state. Each window has its own copy and Rust keeps them in sync.
 export global Monitor {
     in-out property <bool> connected;
     in-out property <bool> busy: true;
@@ -34,27 +42,27 @@ export global Monitor {
     in-out property <string> error;
     in-out property <float> brightness;
     in-out property <float> contrast;
-    in-out property <int> dimming: -1; // 0 Off, 1 Bajo, 2 Medio, 3 Alto, -1 desconocido
-    in-out property <int> source;      // código de la entrada activa
+    in-out property <int> dimming: -1; // 0 Off, 1 Low, 2 Medium, 3 High, -1 unknown
+    in-out property <int> source;      // code of the active input
 
-    in-out property <[string]> names; // un nombre por Xiaomi conectado
+    in-out property <[string]> names; // one name per connected Xiaomi
     in-out property <int> selected;
     in-out property <bool> hdr-supported;
     in-out property <bool> auto-dimming;
-    in-out property <bool> motion: true; // "Efectos de animación" de Windows
-    in-out property <[float]> levels; // brillo de cada monitor; -1 si no respondió
+    in-out property <bool> motion: true; // Windows' "Animation effects"
+    in-out property <[float]> levels; // brightness of each monitor; -1 if it did not answer
     in-out property <float> all-level;
-    in-out property <int> layout; // panel rápido: 0 completo, 1 brillo por monitor
+    in-out property <int> layout; // quick panel: 0 full, 1 brightness per monitor
     callback set-level(int, int);
     callback set-all(int);
-    in-out property <int> all-dimming: -1; // nivel común; -1 si no coinciden
+    in-out property <int> all-dimming: -1; // shared level; -1 if they differ
     callback choose-all-dimming(int);
     callback choose-layout(int);
 
     callback select(int);
-    callback set-hdr(int); // 0 o 1
+    callback set-hdr(int); // 0 or 1
     callback set-auto-dimming(bool);
-    callback edited; // el usuario está moviendo un control: descarta lecturas en curso
+    callback edited; // the user is moving a control: discard reads in progress
     callback set-brightness(int);
     callback set-contrast(int);
     callback set-dimming(int);
@@ -62,13 +70,13 @@ export global Monitor {
     callback refresh;
 
     public pure function input-name(code: int) -> string {
-        code == 15 ? "DisplayPort 1" : code == 16 ? "DisplayPort 2" : code == 17 ? "HDMI 1" : code == 18 ? "HDMI 2" : "desconocida"
+        code == 15 ? "DisplayPort 1" : code == 16 ? "DisplayPort 2" : code == 17 ? "HDMI 1" : code == 18 ? "HDMI 2" : Lang.t("unknown", "desconocida")
     }
     out property <string> summary: connected ? input-name(source) + (hdr ? " · HDR" : " · SDR")
-        : busy ? "Conectando…" : "Sin conexión";
+        : busy ? Lang.t("Connecting…", "Conectando…") : Lang.t("Not connected", "Sin conexión");
 }
 
-// Tiempos de WinUI. Cero si Windows tiene las animaciones desactivadas.
+// WinUI timings. Zero if animations are turned off in Windows.
 global Motion {
     out property <duration> fast: Monitor.motion ? 120ms : 0ms;
     out property <duration> normal: Monitor.motion ? 200ms : 0ms;
@@ -118,7 +126,7 @@ component SliderRow inherits HorizontalLayout {
         wait.running = true;
     }
 
-    // Al cambiar de monitor, no enviar al nuevo un ajuste pendiente del anterior.
+    // When switching monitors, do not send the new one a change pending for the old one.
     property <int> target: Monitor.selected;
     changed target => { wait.running = false; }
 
@@ -127,7 +135,7 @@ component SliderRow inherits HorizontalLayout {
     if root.show-title: Heading { text: root.title; width: 76px; }
     TouchArea {
         horizontal-stretch: 1;
-        // Rueda del ratón: de 2 en 2.
+        // Mouse wheel: steps of 2.
         scroll-event(e) => {
             if (!root.enabled || e.delta-y == 0) { return reject; }
             root.value = clamp(round(root.value) + (e.delta-y > 0 ? 2 : -2), 0, 100);
@@ -146,7 +154,7 @@ component SliderRow inherits HorizontalLayout {
             }
         }
     }
-    // Se envía al hacer una pausa, no en cada paso.
+    // Sent after a pause, not on every step.
     wait := Timer {
         interval: 200ms;
         running: false;
@@ -157,7 +165,7 @@ component SliderRow inherits HorizontalLayout {
 
 component BrightnessRow inherits SliderRow {
     icon: "\u{E706}";
-    title: "Brillo";
+    title: Lang.t("Brightness", "Brillo");
     enabled: Monitor.connected;
     value <=> Monitor.brightness;
     commit(v) => { Monitor.set-brightness(v); }
@@ -165,7 +173,7 @@ component BrightnessRow inherits SliderRow {
 
 component ContrastRow inherits SliderRow {
     icon: "\u{E7A1}";
-    title: "Contraste";
+    title: Lang.t("Contrast", "Contraste");
     enabled: Monitor.connected;
     value <=> Monitor.contrast;
     commit(v) => { Monitor.set-contrast(v); }
@@ -223,7 +231,7 @@ component Choice inherits Rectangle {
     }
 }
 
-// ToggleSwitch de WinUI
+// WinUI ToggleSwitch
 component Toggle inherits Rectangle {
     in property <bool> on;
     in property <bool> enabled: true;
@@ -288,7 +296,7 @@ component ToggleLine inherits HorizontalLayout {
     VerticalLayout { alignment: center; @children }
 }
 
-// Solo se usa con dos o más Xiaomi conectados.
+// Only used with two or more Xiaomi connected.
 component MonitorChoices inherits HorizontalLayout {
     spacing: 6px;
     for name[i] in Monitor.names: Choice {
@@ -304,7 +312,7 @@ component DimmingChoices inherits HorizontalLayout {
     callback picked(int);
     picked(i) => { Monitor.set-dimming(i); }
     spacing: 6px;
-    for name[i] in ["Off", "Bajo", "Medio", "Alto"]: Choice {
+    for name[i] in ["Off", Lang.t("Low", "Bajo"), Lang.t("Medium", "Medio"), Lang.t("High", "Alto")]: Choice {
         text: name;
         selected: Monitor.connected && root.level == i;
         enabled: Monitor.connected;
@@ -345,7 +353,7 @@ component ChoiceCard inherits Card {
     }
 }
 
-// ContentDialog de confirmación. Se muestra con input distinto de 0.
+// Confirmation ContentDialog. Shown while input is not 0.
 component InputDialog inherits Rectangle {
     in-out property <int> input;
     in property <length> inset: 24px;
@@ -374,14 +382,14 @@ component InputDialog inherits Rectangle {
             padding: root.inset;
             spacing: 12px;
             Text {
-                text: "¿Cambiar a " + Monitor.input-name(root.input) + "?";
+                text: Lang.t("Switch to ", "¿Cambiar a ") + Monitor.input-name(root.input) + "?";
                 color: Theme.text;
                 font-size: 20px;
                 font-weight: 600;
                 wrap: word-wrap;
             }
             Text {
-                text: "El monitor dejará de mostrar este PC. Si no hay nada conectado ahí, vuelve con el joystick: Entrada → " + Monitor.input-name(Monitor.source) + ".";
+                text: Lang.t("The monitor will stop showing this PC. If nothing is connected there, go back with the joystick: Input → ", "El monitor dejará de mostrar este PC. Si no hay nada conectado ahí, vuelve con el joystick: Entrada → ") + Monitor.input-name(Monitor.source) + ".";
                 color: Theme.text;
                 wrap: word-wrap;
             }
@@ -389,12 +397,12 @@ component InputDialog inherits Rectangle {
                 padding-top: 8px;
                 spacing: 8px;
                 Button {
-                    text: "Cambiar";
+                    text: Lang.t("Switch", "Cambiar");
                     primary: true;
                     horizontal-stretch: 1;
                     clicked => { Monitor.set-input(root.input); root.input = 0; }
                 }
-                Button { text: "Cancelar"; horizontal-stretch: 1; clicked => { root.input = 0; } }
+                Button { text: Lang.t("Cancel", "Cancelar"); horizontal-stretch: 1; clicked => { root.input = 0; } }
             }
         }
     }
@@ -437,7 +445,7 @@ component PageTitle inherits Text {
     font-weight: 600;
 }
 
-// La página entra subiendo y apareciendo, como en la configuración de Windows 11.
+// The page slides up and fades in, as in Windows 11 Settings.
 component PageHost inherits Rectangle {
     in property <bool> active;
     private property <float> shown: active ? 1 : 0;
@@ -455,7 +463,7 @@ component Bar inherits Rectangle {
     background: Theme.accent;
 }
 
-// Tarjeta para elegir un diseño del panel, con una miniatura.
+// Card to choose a quick panel layout, with a thumbnail.
 component LayoutOption inherits Card {
     in property <string> title;
     in property <string> note;
@@ -514,13 +522,13 @@ component PanelPage inherits VerticalLayout {
     padding: 20px;
     spacing: 8px;
     alignment: start;
-    PageTitle { text: "Panel rápido"; }
-    Note { text: "Lo que se abre al hacer clic en el icono de la bandeja."; }
+    PageTitle { text: Lang.t("Quick panel", "Panel rápido"); }
+    Note { text: Lang.t("What opens when you click the tray icon.", "Lo que se abre al hacer clic en el icono de la bandeja."); }
     Rectangle { height: 4px; }
     LayoutOption {
         index: 0;
-        title: "Completo";
-        note: "Brillo, contraste, HDR, local dimming y entrada. Con varios monitores, eliges cuál controlar.";
+        title: Lang.t("Full", "Completo");
+        note: Lang.t("Brightness, contrast, HDR, local dimming and input. With several monitors, you choose which one to control.", "Brillo, contraste, HDR, local dimming y entrada. Con varios monitores, eliges cuál controlar.");
         Bar { }
         Bar { }
         HorizontalLayout { spacing: 3px; for i in 4: Rectangle { height: 9px; border-radius: 2px; background: i == 0 ? Theme.accent : Theme.control-stroke; } }
@@ -528,8 +536,8 @@ component PanelPage inherits VerticalLayout {
     }
     LayoutOption {
         index: 1;
-        title: "Brillo por monitor y local dimming";
-        note: "Un deslizador de brillo por cada Xiaomi, y uno para moverlos juntos. El local dimming se aplica a todos a la vez.";
+        title: Lang.t("Brightness per monitor and local dimming", "Brillo por monitor y local dimming");
+        note: Lang.t("One brightness slider per Xiaomi, plus one that moves them together. Local dimming applies to all of them at once.", "Un deslizador de brillo por cada Xiaomi, y uno para moverlos juntos. El local dimming se aplica a todos a la vez.");
         Bar { }
         Bar { }
         Bar { }
@@ -540,8 +548,8 @@ component PanelPage inherits VerticalLayout {
 component HotkeysPage inherits VerticalLayout {
     padding: 20px;
     spacing: 8px;
-    PageTitle { text: "Atajos de teclado"; }
-    Note { text: "Funcionan con cualquier programa delante, mientras el icono esté en la bandeja. Usa Ctrl o Alt más otra tecla, o una tecla F1-F24. Se aplican al monitor elegido."; }
+    PageTitle { text: Lang.t("Keyboard shortcuts", "Atajos de teclado"); }
+    Note { text: Lang.t("They work with any program in front, as long as the icon is in the tray. Use Ctrl or Alt plus another key, or an F1-F24 key. They apply to the selected monitor.", "Funcionan con cualquier programa delante, mientras el icono esté en la bandeja. Usa Ctrl o Alt más otra tecla, o una tecla F1-F24. Se aplican al monitor elegido."); }
     ScrollView {
         vertical-stretch: 1;
         VerticalLayout {
@@ -558,13 +566,13 @@ component HotkeysPage inherits VerticalLayout {
                         horizontal-stretch: 1;
                         alignment: center;
                         Heading { text: row.title; font-size: 13px; }
-                        if row.taken: Note { text: "En uso por otro programa"; color: Theme.dark ? #ff99a4 : #c42b1c; }
+                        if row.taken: Note { text: Lang.t("In use by another program", "En uso por otro programa"); color: Theme.dark ? #ff99a4 : #c42b1c; }
                     }
                     VerticalLayout {
                         alignment: center;
                         Button {
                             width: 176px;
-                            text: Hotkeys.recording == i ? "Pulsa la combinación…" : row.combo == "" ? "Asignar" : row.combo;
+                            text: Hotkeys.recording == i ? Lang.t("Press the keys…", "Pulsa la combinación…") : row.combo == "" ? Lang.t("Assign", "Asignar") : row.combo;
                             primary: Hotkeys.recording == i;
                             accessible-label: row.title;
                             clicked => { keys.focus(); Hotkeys.record(i); }
@@ -576,7 +584,7 @@ component HotkeysPage inherits VerticalLayout {
                             width: 34px;
                             text: "×";
                             enabled: row.combo != "";
-                            accessible-label: "Quitar atajo: " + row.title;
+                            accessible-label: Lang.t("Remove shortcut: ", "Quitar atajo: ") + row.title;
                             clicked => { Hotkeys.clear(i); }
                         }
                     }
@@ -584,8 +592,8 @@ component HotkeysPage inherits VerticalLayout {
             }
         }
     }
-    Note { text: Hotkeys.recording >= 0 ? "Esc para cancelar." : "Los atajos de entrada cambian al momento, sin pedir confirmación."; }
-    // Recoge las teclas mientras se graba, para que no activen otros controles.
+    Note { text: Hotkeys.recording >= 0 ? Lang.t("Esc to cancel.", "Esc para cancelar.") : Lang.t("Input shortcuts switch at once, without asking for confirmation.", "Los atajos de entrada cambian al momento, sin pedir confirmación."); }
+    // Swallows the keys while recording, so they do not trigger other controls.
     keys := FocusScope {
         height: 0px;
         key-pressed(e) => { return Hotkeys.recording >= 0 ? accept : reject; }
@@ -602,7 +610,7 @@ component Link inherits Text {
     TouchArea { mouse-cursor: pointer; clicked => { Platform.open-url(root.url); } }
 }
 
-// Botón con la marca de GitHub (Octicons, licencia MIT).
+// Button with the GitHub mark (Octicons, MIT licence).
 component GitHubButton inherits Rectangle {
     in property <string> user;
     property <string> url: "https://github.com/" + user;
@@ -647,7 +655,7 @@ component AboutPage inherits VerticalLayout {
     padding: 20px;
     spacing: 8px;
     alignment: start;
-    PageTitle { text: "Acerca de"; }
+    PageTitle { text: Lang.t("About", "Acerca de"); }
     Rectangle { height: 4px; }
     Card {
         VerticalLayout {
@@ -655,30 +663,46 @@ component AboutPage inherits VerticalLayout {
             spacing: 6px;
             HorizontalLayout {
                 spacing: 16px;
-                VerticalLayout { alignment: center; Image { source: @image-url("../icono/app.png"); width: 56px; height: 56px; image-rendering: smooth; } }
+                VerticalLayout { alignment: center; Image { source: @image-url("../icon/app.png"); width: 56px; height: 56px; image-rendering: smooth; } }
                 VerticalLayout {
                     horizontal-stretch: 1;
                     alignment: center;
                     spacing: 2px;
-                    Heading { text: "Control Xiaomi G Pro 27i"; font-size: 16px; font-weight: 600; }
-                    Note { text: "Versión " + root.version; }
-                    Note { text: "Creado por Koge"; }
+                    Heading { text: Lang.t("Xiaomi G Pro 27i Controller", "Control Xiaomi G Pro 27i"); font-size: 16px; font-weight: 600; }
+                    Note { text: Lang.t("Version ", "Versión ") + root.version; }
+                    Note { text: Lang.t("Created by Koge", "Creado por Koge"); }
                 }
                 VerticalLayout { alignment: center; GitHubButton { user: "koge97"; } }
             }
-            Note { text: "Controla el monitor por el cable de video (DDC/CI). Solo envía los comandos que necesita y comprueba cada cambio; no modifica el firmware."; }
+            Note { text: Lang.t("Controls the monitor over the video cable (DDC/CI). It only sends the commands it needs and checks every change; it does not modify the firmware.", "Controla el monitor por el cable de video (DDC/CI). Solo envía los comandos que necesita y comprueba cada cambio; no modifica el firmware."); }
+        }
+    }
+    Card {
+        VerticalLayout {
+            padding: 16px;
+            spacing: 10px;
+            Heading { text: Lang.t("Language", "Idioma"); font-weight: 600; }
+            HorizontalLayout {
+                spacing: 6px;
+                for name[i] in [Lang.t("Same as Windows", "El de Windows"), "English", "Español"]: Choice {
+                    text: name;
+                    selected: Lang.setting == i;
+                    enabled: true;
+                    clicked => { Lang.choose(i); }
+                }
+            }
         }
     }
     Card {
         VerticalLayout {
             padding: 16px;
             spacing: 6px;
-            Heading { text: "Licencia"; font-weight: 600; }
-            Note { text: "Interfaz hecha con Slint, en Rust. Este programa usa la licencia GPL 3.0 o posterior."; }
+            Heading { text: Lang.t("Licence", "Licencia"); font-weight: 600; }
+            Note { text: Lang.t("Interface made with Slint, in Rust. This program is licensed under GPL 3.0 or later.", "Interfaz hecha con Slint, en Rust. Este programa usa la licencia GPL 3.0 o posterior."); }
             HorizontalLayout { alignment: start; Link { text: "slint.dev"; url: "https://slint.dev"; } }
         }
     }
-    Note { text: "Programa no oficial, sin relación con Xiaomi. Requiere una tarjeta NVIDIA."; }
+    Note { text: Lang.t("Unofficial program, not affiliated with Xiaomi. Requires an NVIDIA graphics card.", "Programa no oficial, sin relación con Xiaomi. Requiere una tarjeta NVIDIA."); }
 }
 
 component MonitorPage inherits VerticalLayout {
@@ -720,7 +744,7 @@ component MonitorPage inherits VerticalLayout {
         Rectangle { width: 12px; }
         VerticalLayout {
             alignment: center;
-            Button { text: "Actualizar"; enabled: !Monitor.busy; clicked => { Monitor.refresh(); } }
+            Button { text: Lang.t("Refresh", "Actualizar"); enabled: !Monitor.busy; clicked => { Monitor.refresh(); } }
         }
     }
 
@@ -738,7 +762,7 @@ component MonitorPage inherits VerticalLayout {
     if Monitor.names.length > 1: ChoiceCard {
         icon: "\u{E7F4}";
         title: "Monitor";
-        note: "Hay varios Xiaomi, numerados de izquierda a derecha";
+        note: Lang.t("Several Xiaomi found, numbered from left to right", "Hay varios Xiaomi, numerados de izquierda a derecha");
         MonitorChoices { }
     }
     SliderCard { BrightnessRow { } }
@@ -750,15 +774,15 @@ component MonitorPage inherits VerticalLayout {
                 icon: "\u{E7F7}";
                 title: "HDR";
                 note: Monitor.connected && !Monitor.hdr-supported && !Monitor.hdr
-                    ? "No disponible: activa HDR en el menú del monitor" : "HDR de Windows, solo en este monitor";
+                    ? Lang.t("Not available: turn HDR on in the monitor's menu", "No disponible: activa HDR en el menú del monitor") : Lang.t("Windows HDR, on this monitor only", "HDR de Windows, solo en este monitor");
                 HdrToggle { }
             }
             ToggleLine {
                 icon: "\u{E945}";
-                title: "Local dimming automático";
-                note: "Alto al activar HDR; al desactivarlo, el nivel anterior";
+                title: Lang.t("Automatic local dimming", "Local dimming automático");
+                note: Lang.t("High when HDR turns on; the previous level when it turns off", "Alto al activar HDR; al desactivarlo, el nivel anterior");
                 Toggle {
-                    label: "Local dimming automático";
+                    label: Lang.t("Automatic local dimming", "Local dimming automático");
                     on: Monitor.auto-dimming;
                     toggled => { Monitor.set-auto-dimming(!Monitor.auto-dimming); }
                 }
@@ -768,14 +792,14 @@ component MonitorPage inherits VerticalLayout {
     ChoiceCard {
         icon: "\u{F0B2}";
         title: "Local dimming";
-        note: Monitor.connected && Monitor.dimming < 0 ? "Nivel no reconocido"
-            : "Temporal: el menú del monitor puede mostrar otro nivel";
+        note: Monitor.connected && Monitor.dimming < 0 ? Lang.t("Unknown level", "Nivel no reconocido")
+            : Lang.t("Temporary: the monitor's menu may show another level", "Temporal: el menú del monitor puede mostrar otro nivel");
         DimmingChoices { }
     }
     ChoiceCard {
         icon: "\u{E7F4}";
-        title: "Entrada";
-        note: "Al cambiarla dejarás de ver este PC en el monitor";
+        title: Lang.t("Input", "Entrada");
+        note: Lang.t("Switching stops showing this PC on the monitor", "Al cambiarla dejarás de ver este PC en el monitor");
         InputChoices { picked(code) => { root.picked(code); } }
     }
 }
@@ -784,17 +808,17 @@ export component App inherits Window {
     property <int> pending-input;
     property <int> page;
     in property <string> version;
-    in property <bool> mica; // Windows dibuja el fondo
+    in property <bool> mica; // Windows draws the background
 
-    title: "Control Xiaomi G Pro 27i";
+    title: Lang.t("Xiaomi G Pro 27i Controller", "Control Xiaomi G Pro 27i");
     background: root.mica ? transparent : Theme.window;
     default-font-family: "Segoe UI Variable Text";
     default-font-size: 14px;
-    // Tamaño fijo: el de la página Monitor, que es la más alta.
+    // Fixed size: that of the Monitor page, the tallest one.
     width: 690px;
     height: monitor.preferred-height;
 
-    // Marca de la página actual: se desliza de una opción a otra.
+    // Marker of the current page: slides from one option to the next.
     Rectangle {
         x: 8px;
         y: 20px + root.page * 40px + 10px;
@@ -813,9 +837,9 @@ export component App inherits Window {
             alignment: start;
             for item[i] in [
                 { icon: "\u{E7F4}", text: "Monitor" },
-                { icon: "\u{E90D}", text: "Panel rápido" },
-                { icon: "\u{E765}", text: "Atajos" },
-                { icon: "\u{E946}", text: "Acerca de" },
+                { icon: "\u{E90D}", text: Lang.t("Quick panel", "Panel rápido") },
+                { icon: "\u{E765}", text: Lang.t("Shortcuts", "Atajos") },
+                { icon: "\u{E946}", text: Lang.t("About", "Acerca de") },
             ]: NavItem {
                 icon: item.icon;
                 text: item.text;
@@ -838,7 +862,7 @@ export component App inherits Window {
     if root.pending-input != 0: InputDialog { input <=> root.pending-input; }
 }
 
-// Panel de la bandeja, como los flyouts de Windows 11. El fondo acrílico lo pone Windows.
+// Tray flyout, like the ones in Windows 11. Windows provides the acrylic background.
 component LevelRow inherits VerticalLayout {
     in property <string> name;
     in property <bool> available: true;
@@ -848,7 +872,7 @@ component LevelRow inherits VerticalLayout {
     Heading { text: root.name; font-size: 13px; }
     SliderRow {
         icon: "\u{E706}";
-        title: "Brillo: " + root.name;
+        title: Lang.t("Brightness: ", "Brillo: ") + root.name;
         show-title: false;
         enabled: root.available;
         value <=> root.value;
@@ -867,7 +891,7 @@ export component Flyout inherits Window {
         keys.focus();
     }
 
-    title: "Control rápido Xiaomi G Pro 27i";
+    title: Lang.t("Xiaomi G Pro 27i quick controls", "Control rápido Xiaomi G Pro 27i");
     no-frame: true;
     always-on-top: true;
     background: transparent;
@@ -876,7 +900,7 @@ export component Flyout inherits Window {
     width: 360px;
     height: body.preferred-height;
 
-    // Tinte sobre el acrílico: mantiene el texto legible con cualquier fondo.
+    // Tint over the acrylic: keeps the text readable on any background.
     Rectangle { background: root.dark ? #202020c0 : #f3f3f3c0; }
     keys := FocusScope {
         key-pressed(e) => {
@@ -889,7 +913,7 @@ export component Flyout inherits Window {
                 padding-top: 16px;
                 spacing: 16px;
                 if Monitor.levels.length > 1: LevelRow {
-                    name: "Todos";
+                    name: Lang.t("All", "Todos");
                     value <=> Monitor.all-level;
                     commit(v) => { Monitor.set-all(v); }
                 }
@@ -902,7 +926,7 @@ export component Flyout inherits Window {
                 if Monitor.levels.length == 0: Heading { text: "Xiaomi G Pro 27i"; font-weight: 600; }
                 VerticalLayout {
                     spacing: 8px;
-                    Heading { text: Monitor.levels.length > 1 ? "Local dimming (todos)" : "Local dimming"; font-size: 13px; }
+                    Heading { text: Monitor.levels.length > 1 ? Lang.t("Local dimming (all)", "Local dimming (todos)") : "Local dimming"; font-size: 13px; }
                     DimmingChoices {
                         level: Monitor.all-dimming;
                         picked(i) => { Monitor.choose-all-dimming(i); }
@@ -929,7 +953,7 @@ export component Flyout inherits Window {
                 }
                 VerticalLayout {
                     spacing: 8px;
-                    Heading { text: "Entrada"; font-size: 13px; }
+                    Heading { text: Lang.t("Input", "Entrada"); font-size: 13px; }
                     InputChoices { short: true; picked(code) => { root.pending-input = code; } }
                 }
             }
@@ -956,7 +980,7 @@ export component Flyout inherits Window {
                             border-radius: 4px;
                             background: gear.pressed ? (root.dark ? #ffffff0b : #00000006) : gear.has-hover ? (root.dark ? #ffffff14 : #0000000c) : transparent;
                             accessible-role: button;
-                            accessible-label: "Abrir ventana";
+                            accessible-label: Lang.t("Open window", "Abrir ventana");
                             accessible-action-default => { root.open-window(); }
                             gear := TouchArea { clicked => { root.open-window(); } }
                             Icon { text: "\u{E8A7}"; font-size: 16px; }
@@ -982,14 +1006,14 @@ export component Tray inherits SystemTrayIcon {
     tooltip: root.tip;
     clicked => { root.pressed(); }
     Menu {
-        MenuItem { title: "Abrir ventana"; activated => { root.open-window(); } }
+        MenuItem { title: Lang.t("Open window", "Abrir ventana"); activated => { root.open-window(); } }
         MenuItem {
-            title: "Iniciar con Windows";
+            title: Lang.t("Start with Windows", "Iniciar con Windows");
             checkable: true;
             checked: root.autostart;
             activated => { root.toggle-autostart(); }
         }
         MenuSeparator { }
-        MenuItem { title: "Salir"; activated => { root.quit(); } }
+        MenuItem { title: Lang.t("Quit", "Salir"); activated => { root.quit(); } }
     }
 }

@@ -1,4 +1,4 @@
-//! Integración con el escritorio: instancia única, inicio con Windows, tema e icono de la bandeja.
+//! Desktop integration: single instance, start with Windows, theme and tray icon.
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
 use std::ffi::{c_char, c_void};
@@ -49,14 +49,14 @@ pub fn hwnd(w: &slint::Window) -> Option<Hwnd> {
     }
 }
 
-/// Pone el icono incrustado en la barra de título y en la de tareas, cada uno a su tamaño exacto.
+/// Sets the embedded icon on the title bar and the taskbar, each at its exact size.
 pub fn set_icon(w: &slint::Window) {
     let Some(h) = hwnd(w) else { return };
     unsafe {
         let dpi = GetDpiForWindow(h);
         for (which, metric) in [(0, 49), (1, 11)] {
             let n = GetSystemMetricsForDpi(metric, dpi);
-            // LR_SHARED: Windows lo reutiliza y lo libera.
+            // LR_SHARED: Windows reuses and frees it.
             let icon = LoadImageW(GetModuleHandleW(std::ptr::null()), 1 as *const u16, 1, n, n, 0x8000);
             if !icon.is_null() {
                 SendMessageW(h, 0x80, which, icon as isize);
@@ -65,7 +65,7 @@ pub fn set_icon(w: &slint::Window) {
     }
 }
 
-/// Opción "Efectos de animación" de Windows.
+/// Windows' "Animation effects" option.
 pub fn animations() -> bool {
     let mut on = 1i32;
     unsafe { SystemParametersInfoW(0x1042, 0, (&mut on as *mut i32).cast(), 0) };
@@ -83,12 +83,12 @@ pub fn to_front(w: &slint::Window) {
     }
 }
 
-// ---------------------------------------------------------------- Instancia única
+// ---------------------------------------------------------------- Single instance
 
 pub struct Instance(usize);
 
 impl Instance {
-    /// None si ya hay otra copia abierta; con `show`, le pide que muestre su ventana.
+    /// None if another instance is running; with `show`, asks it to show its window.
     pub fn first(show: bool) -> Option<Self> {
         unsafe {
             let h = CreateEventW(std::ptr::null_mut(), 0, 0, wide(r"Local\ControlXiaomiMostrar").as_ptr());
@@ -113,31 +113,31 @@ impl Instance {
     }
 }
 
-// ---------------------------------------------------------------- Registro
+// ---------------------------------------------------------------- Registry
 
 const HKCU: isize = 0x8000_0001u32 as i32 as isize;
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const NAME: &str = "ControlXiaomi";
 
-fn command() -> Option<Vec<u16>> {
-    Some(wide(&format!("\"{}\" --bandeja", std::env::current_exe().ok()?.display())))
+fn command(flag: &str) -> Option<Vec<u16>> {
+    Some(wide(&format!("\"{}\" {flag}", std::env::current_exe().ok()?.display())))
 }
 
-/// Cierto solo si la entrada apunta a este ejecutable.
+/// True only if the entry points to this executable.
 pub fn autostart() -> bool {
     let mut buf = [0u16; 1024];
     let mut size = size_of_val(&buf) as u32;
     let r = unsafe {
         RegGetValueW(HKCU, wide(RUN).as_ptr(), wide(NAME).as_ptr(), 2, std::ptr::null_mut(), buf.as_mut_ptr().cast(), &mut size)
     };
-    r == 0 && command().is_some_and(|c| buf[..size as usize / 2] == c[..])
+    r == 0 && ["--tray", "--bandeja"].iter().any(|f| command(f).is_some_and(|c| buf[..size as usize / 2] == c[..]))
 }
 
 pub fn set_autostart(on: bool) {
     unsafe {
         if !on {
             RegDeleteKeyValueW(HKCU, wide(RUN).as_ptr(), wide(NAME).as_ptr());
-        } else if let Some(c) = command() {
+        } else if let Some(c) = command("--tray") {
             RegSetKeyValueW(HKCU, wide(RUN).as_ptr(), wide(NAME).as_ptr(), 1, c.as_ptr().cast(), size_of_val(&c[..]) as u32);
         }
     }
@@ -161,12 +161,12 @@ pub fn write_setting(name: &str, v: u32) {
     unsafe { RegSetKeyValueW(HKCU, wide(SETTINGS).as_ptr(), wide(name).as_ptr(), 4, (&v as *const u32).cast(), 4) };
 }
 
-/// Opción "Local dimming automático".
+/// "Automatic local dimming" option.
 pub fn auto_dimming() -> bool {
     read_setting("AutoDimming") == Some(1)
 }
 
-/// Diseño del panel rápido: 0 completo, 1 brillo por monitor.
+/// Quick panel layout: 0 full, 1 brightness per monitor.
 pub fn panel_layout() -> i32 {
     (read_setting("PanelLayout") == Some(1)) as i32
 }
@@ -175,12 +175,12 @@ pub fn is_front(w: &slint::Window) -> bool {
     hwnd(w).is_some_and(|h| h == unsafe { GetForegroundWindow() })
 }
 
-/// Tema de la barra de tareas y los paneles, que puede ser distinto del de las aplicaciones.
+/// Theme of the taskbar and flyouts, which may differ from the app theme.
 pub fn taskbar_dark() -> bool {
     read_dword(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "SystemUsesLightTheme") == Some(0)
 }
 
-/// El menú contextual sigue el tema de las aplicaciones. Función sin nombre de uxtheme (135, SetPreferredAppMode); si falta, queda claro.
+/// The context menu follows the app theme. Unnamed uxtheme function (135, SetPreferredAppMode); if missing, it stays light.
 pub fn themed_menus() {
     unsafe {
         let lib = LoadLibraryExW(wide("uxtheme.dll").as_ptr(), std::ptr::null_mut(), 0x800);
@@ -198,9 +198,9 @@ pub fn themed_menus() {
     }
 }
 
-// ---------------------------------------------------------------- Icono
+// ---------------------------------------------------------------- Icon
 
-/// Monitor con la mitad derecha encendida, dibujado al tamaño exacto que pide Windows.
+/// Monitor with its right half lit, drawn at the exact size Windows asks for.
 pub fn tray_icon(dark: bool) -> Image {
     let n = unsafe { GetSystemMetrics(49) }.clamp(16, 64) as u32;
     let inside = |x: f32, y: f32| {

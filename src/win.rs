@@ -1,4 +1,5 @@
-//! Windows: NVAPI (acceso al cable de video), estado HDR, bloqueo entre programas.
+//! Windows: NVAPI (access to the video cable), HDR state, locking between programs.
+use crate::lang::tr;
 use crate::ddc;
 use crate::engine::{Bus, Handoff};
 use std::ffi::{c_char, c_void};
@@ -65,7 +66,7 @@ const _: () = assert!(size_of::<I2cInfo>() == 64 && size_of::<Edid>() == 272);
 
 type I2cFn = unsafe extern "C" fn(Ptr, *mut I2cInfo) -> i32;
 
-/// Funciones de NVAPI. Se cargan una vez y no se descargan.
+/// NVAPI functions. Loaded once and never unloaded.
 struct Api {
     gpus: unsafe extern "C" fn(*mut Ptr, *mut i32) -> i32,
     outputs: unsafe extern "C" fn(Ptr, *mut u32) -> i32,
@@ -81,20 +82,20 @@ fn api() -> Result<&'static Api, String> {
     API.get_or_init(|| unsafe {
         let lib = LoadLibraryExW(wide("nvapi64.dll").as_ptr(), std::ptr::null_mut(), 0x800);
         if lib.is_null() {
-            return Err("No se encontró el controlador de NVIDIA.".into());
+            return Err(tr("NVIDIA driver not found.", "No se encontró el controlador de NVIDIA.").into());
         }
         let q = GetProcAddress(lib, c"nvapi_QueryInterface".as_ptr());
         if q.is_null() {
-            return Err("El controlador de NVIDIA no es compatible.".into());
+            return Err(tr("The NVIDIA driver is not supported.", "El controlador de NVIDIA no es compatible.").into());
         }
         let q: unsafe extern "C" fn(u32) -> Ptr = std::mem::transmute(q);
         let get = |id: u32| {
             let p = q(id);
-            if p.is_null() { Err("El controlador de NVIDIA no ofrece acceso DDC.".to_string()) } else { Ok(p) }
+            if p.is_null() { Err(tr("The NVIDIA driver does not offer DDC access.", "El controlador de NVIDIA no ofrece acceso DDC.").to_string()) } else { Ok(p) }
         };
         let init: unsafe extern "C" fn() -> i32 = std::mem::transmute(get(0x0150_E828)?);
         if init() != 0 {
-            return Err("No se pudo iniciar NVAPI.".into());
+            return Err(tr("NVAPI could not be started.", "No se pudo iniciar NVAPI.").into());
         }
         Ok(Api {
             gpus: std::mem::transmute(get(0xE5AC_921F)?),
@@ -110,9 +111,9 @@ fn api() -> Result<&'static Api, String> {
     .map_err(Clone::clone)
 }
 
-/// Conexión DDC con un Xiaomi concreto.
+/// DDC connection to one specific Xiaomi.
 pub struct Nvidia {
-    /// Identificador de NVIDIA para la pantalla; distingue monitores iguales.
+    /// NVIDIA's identifier for the display; tells identical monitors apart.
     pub key: u32,
     gpu: Ptr,
     mask: u32,
@@ -126,14 +127,14 @@ impl Nvidia {
         (self.key, self.gpu, self.mask) == (o.key, o.gpu, o.mask)
     }
 
-    /// Todos los Xiaomi conectados, de izquierda a derecha. Nunca habla con otros monitores.
+    /// Every connected Xiaomi, from left to right. Never talks to other monitors.
     pub fn all() -> Result<Vec<Self>, String> {
         let api = api()?;
         let mut found = Vec::new();
         unsafe {
             let (mut list, mut n) = ([std::ptr::null_mut(); 64], 0);
             if (api.gpus)(list.as_mut_ptr(), &mut n) != 0 {
-                return Err("No se encontró una tarjeta NVIDIA.".into());
+                return Err(tr("No NVIDIA graphics card found.", "No se encontró una tarjeta NVIDIA.").into());
             }
             for &gpu in &list[..n.clamp(0, 64) as usize] {
                 let mut active = 0;
@@ -147,7 +148,7 @@ impl Nvidia {
                     {
                         let mut key = 0;
                         if (api.id_of_output)(gpu, mask, &mut key) != 0 || key == 0 {
-                            key = mask; // sin identificador: vale para distinguirlos en esta sesión
+                            key = mask; // no identifier: good enough to tell them apart in this session
                         }
                         found.push(Nvidia { key, gpu, mask, read: api.read, write: api.write, addr: None });
                     }
@@ -155,7 +156,7 @@ impl Nvidia {
             }
         }
         if found.is_empty() {
-            return Err("No se encontró el Xiaomi G Pro 27i. Revisa que esté encendido y conectado a la tarjeta NVIDIA.".into());
+            return Err(tr("Xiaomi G Pro 27i not found. Check that it is on and connected to the NVIDIA card.", "No se encontró el Xiaomi G Pro 27i. Revisa que esté encendido y conectado a la tarjeta NVIDIA.").into());
         }
         let screens = screens();
         found.sort_by_key(|m| screens.iter().find(|s| s.key == m.key).map_or(i32::MAX, |s| s.x));
@@ -196,7 +197,7 @@ impl Bus for Nvidia {
             let mut i = self.info(a, buf);
             return unsafe { (self.read)(self.gpu, &mut i) == 0 };
         }
-        // Según el controlador, la dirección de lectura es 6F o 6E: se fija con la primera respuesta válida.
+        // Depending on the driver, the read address is 6F or 6E: the first valid reply settles it.
         let mut any = false;
         for a in [0x6F, 0x6E] {
             let mut t = vec![0; buf.len()];
@@ -217,7 +218,7 @@ impl Bus for Nvidia {
     }
 }
 
-// ---------------------------------------------------------------- Bloqueo compartido con xiaomi-ld
+// ---------------------------------------------------------------- Lock shared with xiaomi-ld
 
 pub struct BusLock(Ptr);
 
@@ -230,13 +231,13 @@ impl BusLock {
                 h = OpenMutexW(0x0010_0001, 0, name.as_ptr());
             }
             if h.is_null() {
-                return Err("No se pudo reservar el acceso al monitor.".into());
+                return Err(tr("Access to the monitor could not be reserved.", "No se pudo reservar el acceso al monitor.").into());
             }
             match WaitForSingleObject(h, 10_000) {
                 0 | 0x80 => Ok(BusLock(h)),
                 _ => {
                     CloseHandle(h);
-                    Err("Otro programa está usando el monitor. Inténtalo de nuevo.".into())
+                    Err(tr("Another program is using the monitor. Try again.", "Otro programa está usando el monitor. Inténtalo de nuevo.").into())
                 }
             }
         }
@@ -251,8 +252,8 @@ impl Drop for BusLock {
     }
 }
 
-/// Con un solo Xiaomi usa el mismo archivo que xiaomi-ld, para que ambos programas se entiendan.
-/// Con varios, cada monitor tiene el suyo.
+/// With a single Xiaomi it uses the same file as xiaomi-ld, so both programs agree.
+/// With several, each monitor has its own.
 pub struct HandoffFile {
     pub key: u32,
     pub only: bool,
@@ -266,7 +267,7 @@ impl HandoffFile {
         let own = format!("pwm_handoff-{:08x}.flag", self.key);
         if self.only { vec!["pwm_handoff.flag".into(), own] } else { vec![own] }
     }
-    /// Momento de arranque de Windows en "ticks" de .NET (100 ns desde el año 1).
+    /// Windows boot time in .NET ticks (100 ns since year 1).
     fn boot() -> i64 {
         let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| (d.as_nanos() / 100) as i64).unwrap_or(0);
         621_355_968_000_000_000 + now - unsafe { GetTickCount64() } as i64 * 10_000
@@ -291,9 +292,9 @@ impl Handoff for HandoffFile {
     }
 }
 
-// ---------------------------------------------------------------- Pantallas de Windows y HDR
+// ---------------------------------------------------------------- Windows displays and HDR
 
-/// Un Xiaomi tal como lo ve Windows.
+/// A Xiaomi as Windows sees it.
 #[derive(Clone, Debug)]
 pub struct Screen {
     pub key: u32,
@@ -315,7 +316,7 @@ pub fn screens() -> Vec<Screen> {
     const PATH: usize = 72 / 4;
     const MODE: usize = 64 / 4;
     let (mut np, mut nm) = (0, 0);
-    // u64 para la alineación
+    // u64 for alignment
     let (mut paths, mut modes);
     unsafe {
         if GetDisplayConfigBufferSizes(2, &mut np, &mut nm) != 0 {
@@ -339,7 +340,7 @@ pub fn screens() -> Vec<Screen> {
             Some(b) => (b[8] == 2, b[5] & 0x10 != 0),
             None => ask(9, 32, target).map_or((false, false), |b| (b[5] & 6 == 2, b[5] & 1 != 0)),
         };
-        // \\.\DISPLAYn -> identificador de NVIDIA
+        // \\.\DISPLAYn -> NVIDIA identifier
         let mut key = 0;
         if let (Some(b), Ok(api)) = (ask(1, 84, [p[0], p[1], p[2]]), api()) {
             let mut name: Vec<u8> = b[5..].iter().flat_map(|w| [*w as u8, (*w >> 16) as u8]).take_while(|c| *c != 0).collect();
@@ -357,20 +358,20 @@ pub fn screen(key: u32) -> Option<Screen> {
     if let Some(i) = all.iter().position(|s| s.key == key) {
         return Some(all.swap_remove(i));
     }
-    // Con un solo Xiaomi no hay duda posible, aunque los identificadores no coincidan.
+    // With a single Xiaomi there is no ambiguity, even if the identifiers do not match.
     if all.len() == 1 { all.pop() } else { None }
 }
 
-/// Igual que el interruptor HDR de la configuración de Windows, solo para este monitor.
+/// Same as the HDR switch in Windows Settings, only for this monitor.
 pub fn set_hdr(key: u32, on: bool) -> Result<(), String> {
-    let s = screen(key).ok_or("Windows no muestra este monitor como pantalla activa.")?;
+    let s = screen(key).ok_or(tr("Windows does not list this monitor as an active display.", "Windows no muestra este monitor como pantalla activa."))?;
     if s.hdr == on {
         return Ok(());
     }
     if on && !s.hdr_supported {
-        return Err("Windows no ofrece HDR en este monitor. Activa HDR en el menú del monitor.".into());
+        return Err(tr("Windows does not offer HDR on this monitor. Turn HDR on in the monitor's menu.", "Windows no ofrece HDR en este monitor. Activa HDR en el menú del monitor.").into());
     }
-    // 16: Windows 11 24H2 o posterior; 10: versiones anteriores.
+    // 16: Windows 11 24H2 or later; 10: earlier versions.
     let ok = [16, 10].iter().any(|kind| {
         let mut b = [*kind, 24, s.target[0], s.target[1], s.target[2], on as u32];
         unsafe { DisplayConfigSetDeviceInfo(b.as_mut_ptr().cast()) == 0 }
@@ -381,5 +382,10 @@ pub fn set_hdr(key: u32, on: bool) -> Result<(), String> {
         }
         std::thread::sleep(std::time::Duration::from_millis(100));
     }
-    Err(format!("Windows no pudo {} HDR.", if on { "activar" } else { "desactivar" }))
+    Err(if on {
+        tr("Windows could not turn HDR on.", "Windows no pudo activar HDR.")
+    } else {
+        tr("Windows could not turn HDR off.", "Windows no pudo desactivar HDR.")
+    }
+    .into())
 }

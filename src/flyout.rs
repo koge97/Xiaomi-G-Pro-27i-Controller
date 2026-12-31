@@ -1,4 +1,4 @@
-//! Comportamiento del panel de la bandeja: acrílico, posición, animación y cierre al perder el foco.
+//! Tray flyout behaviour: acrylic, position, animation and closing on focus loss.
 use crate::shell::{self, wide, Hwnd};
 use crate::Flyout;
 use slint::{ComponentHandle, PhysicalPosition, Timer, TimerMode, Weak};
@@ -57,7 +57,7 @@ fn dwm(h: Hwnd, attr: u32, v: u32) -> bool {
     unsafe { DwmSetWindowAttribute(h, attr, (&v as *const u32).cast(), 4) == 0 }
 }
 
-/// Fondo Mica en toda la ventana, barra de título incluida. False si este Windows no lo admite.
+/// Mica background for the whole window, title bar included. False if this Windows does not support it.
 pub fn mica(w: &slint::Window) -> bool {
     shell::hwnd(w).is_some_and(|h| dwm(h, 38, 2) && unsafe { DwmExtendFrameIntoClientArea(h, &[-1; 4]) } == 0)
 }
@@ -70,13 +70,13 @@ enum State {
     Closing,
 }
 
-/// Posición final y desplazamiento de entrada para un panel de `w`x`h`.
+/// Final position and entrance offset for a `w`x`h` flyout.
 fn place(full: Rect, work: Rect, w: i32, h: i32, scale: f32) -> (i32, i32, i32) {
     let gap = (12.0 * scale) as i32;
     let bar = (48.0 * scale) as i32;
     let top = work.t > full.t;
     let left = work.l > full.l;
-    // Con la barra oculta automáticamente, el área útil es toda la pantalla.
+    // With an auto-hidden taskbar, the work area is the whole screen.
     let hidden = work.t == full.t && work.b == full.b && work.l == full.l && work.r == full.r;
     let x = if left { work.l + gap } else { work.r - w - gap };
     if top {
@@ -128,12 +128,12 @@ impl Controller {
         });
     }
 
-    /// Clic en el icono. Devuelve true si se abrió.
+    /// Click on the icon. Returns true if the flyout opened.
     pub fn toggle(&self) -> bool {
         match self.state.get() {
             State::Opening | State::Open => self.close(),
             State::Closing => {}
-            // El propio clic en la barra quita el foco y cierra el panel: no reabrirlo.
+            // Clicking the taskbar itself takes the focus away and closes the flyout: do not reopen it.
             State::Closed if self.shown_before.get() && self.since.get().elapsed() < Duration::from_millis(250) => {}
             State::Closed => return self.open(),
         }
@@ -145,7 +145,7 @@ impl Controller {
         let dark = shell::taskbar_dark();
         ui.set_dark(dark);
         ui.invoke_reset();
-        // La primera vez aún no se puede preparar la ventana: aparece fuera de la pantalla.
+        // The first time, the window cannot be prepared yet: it appears off screen.
         if !self.shown_before.replace(true) {
             ui.window().set_position(PhysicalPosition::new(-32000, -32000));
         }
@@ -154,23 +154,23 @@ impl Controller {
         }
         let Some(h) = shell::hwnd(ui.window()) else { return false };
         unsafe {
-            dwm(h, 13, 1); // oculta mientras se prepara
-            dwm(h, 3, 1); // sin la animación estándar de ventanas
+            dwm(h, 13, 1); // hidden while it is being prepared
+            dwm(h, 3, 1); // without the standard window animation
             dwm(h, 20, dark as u32);
-            dwm(h, 33, 2); // esquinas redondeadas
+            dwm(h, 33, 2); // rounded corners
             DwmExtendFrameIntoClientArea(h, &[-1; 4]);
-            dwm(h, 38, 3); // acrílico de paneles temporales
-            // Sin botón en la barra de tareas ni en Alt+Tab.
+            dwm(h, 38, 3); // acrylic for transient windows
+            // No taskbar button and no Alt+Tab entry.
             let ex = GetWindowLongPtrW(h, -20);
             SetWindowLongPtrW(h, -20, ex & !0x4_0000 | 0x80);
-            // Sin menú de sistema: si no, Windows dibuja su botón de cerrar sobre el panel.
+            // No system menu: otherwise Windows draws its close button over the flyout.
             SetWindowLongPtrW(h, -16, GetWindowLongPtrW(h, -16) & !0x8_0000);
 
             let mut p = Point::default();
             GetCursorPos(&mut p);
             let mut i = MonitorInfo { size: 40, full: Rect::default(), work: Rect::default(), flags: 0 };
             GetMonitorInfoW(MonitorFromPoint(p, 2), &mut i);
-            // Mover primero: si la pantalla tiene otra escala, el tamaño cambia.
+            // Move first: if the screen has a different scale, the size changes.
             SetWindowPos(h, std::ptr::null_mut(), i.work.l, i.work.t, 0, 0, NOSIZE_NOACTIVATE | 0x4);
             let mut r = Rect::default();
             GetWindowRect(h, &mut r);
@@ -195,11 +195,11 @@ impl Controller {
         }
     }
 
-    /// 0 = en su sitio, 1 = escondido. Va justo debajo de la barra de tareas para salir por detrás de ella.
+    /// 0 = in place, 1 = hidden. Sits right below the taskbar so it slides out from behind it.
     fn move_to(&self, h: Hwnd, hidden: f32) {
         let (x, y, travel) = self.rest.get();
         unsafe {
-            // Con una aplicación a pantalla completa la barra deja de estar por encima: no seguirla.
+            // With a full-screen app the taskbar is no longer on top: do not follow it.
             let bar = FindWindowW(wide("Shell_TrayWnd").as_ptr(), std::ptr::null());
             let on_top = !bar.is_null() && GetWindowLongPtrW(bar, -20) & 8 != 0;
             let after = if on_top { bar } else { -1isize as Hwnd };
@@ -249,7 +249,7 @@ mod tests {
         let full = Rect { l: 0, t: 0, r: 2560, b: 1440 };
         let p = |work| place(full, work, 360, 340, 1.0);
         assert_eq!(p(Rect { b: 1392, ..full }), (2188, 1040, 352));
-        assert_eq!(p(full), (2188, 1040, 352)); // barra oculta automáticamente
+        assert_eq!(p(full), (2188, 1040, 352)); // auto-hidden taskbar
         assert_eq!(p(Rect { t: 48, ..full }), (2188, 60, -352));
         assert_eq!(p(Rect { l: 48, ..full }).0, 60);
     }

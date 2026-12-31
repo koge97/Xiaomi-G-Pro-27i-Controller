@@ -1,4 +1,5 @@
-//! Operaciones sobre el monitor: lectura, cambios verificados y vuelta atrás.
+//! Operations on the monitor: reads, verified changes and rollback.
+use crate::{lang::tr, t};
 use crate::ddc::*;
 use std::time::{Duration, Instant};
 
@@ -10,7 +11,7 @@ pub trait Bus {
     }
 }
 
-/// Recuerda si esta app (o xiaomi-ld) encendió el local dimming con el menú del monitor en Off.
+/// Remembers whether this app (or xiaomi-ld) turned local dimming on while the monitor's menu says Off.
 pub trait Handoff {
     fn active(&self) -> bool;
     fn set(&mut self, on: bool);
@@ -29,7 +30,7 @@ pub struct Status {
     pub brightness: u8,
     pub contrast: u8,
     pub input: u8,
-    /// None: combinación de registros que no corresponde a ningún nivel.
+    /// None: a combination of registers that matches no level.
     pub dimming: Option<Dimming>,
 }
 
@@ -93,11 +94,11 @@ impl<B: Bus, H: Handoff> Engine<B, H> {
             self.bus.sleep(10);
         }
         self.need_prime = true;
-        Err(format!("El monitor no respondió a tiempo (código {code:02X})."))
+        Err(t!("The monitor did not answer in time (code {code:02X}).", "El monitor no respondió a tiempo (código {code:02X})."))
     }
 
-    /// El monitor puede repetir la última respuesta. Antes de leer un registro se comprueba
-    /// que el búfer no contenga ya una respuesta con forma de registro.
+    /// The monitor may repeat its last reply. Before reading a register, make sure
+    /// the buffer does not already hold something that looks like a register reply.
     fn prepare(&mut self, until: Instant) -> Res<()> {
         if !self.need_prime && !self.replays {
             let mut b = [0u8; 8];
@@ -128,10 +129,10 @@ impl<B: Bus, H: Handoff> Engine<B, H> {
             self.bus.sleep(4);
         }
         self.need_prime = true;
-        Err(format!("El monitor no respondió a tiempo (registro {addr:X})."))
+        Err(t!("The monitor did not answer in time (register {addr:X}).", "El monitor no respondió a tiempo (registro {addr:X})."))
     }
 
-    /// Dos lecturas seguidas iguales: descarta lecturas falsas ocasionales del chip.
+    /// Two equal reads in a row: discards the chip's occasional false reads.
     fn read_reg_sure(&mut self, addr: u32, until: Instant) -> Res<u8> {
         let mut prev = self.read_reg(addr, until)?;
         for _ in 0..4 {
@@ -141,7 +142,7 @@ impl<B: Bus, H: Handoff> Engine<B, H> {
             }
             prev = cur;
         }
-        Err(format!("Lecturas inestables en el registro {addr:X}."))
+        Err(t!("Unstable reads from register {addr:X}.", "Lecturas inestables en el registro {addr:X}."))
     }
 
     fn write_reg(&mut self, addr: u32, new: u8, old: u8, until: Instant) -> Res<()> {
@@ -155,14 +156,14 @@ impl<B: Bus, H: Handoff> Engine<B, H> {
             }
             self.bus.sleep(6);
         }
-        Err(format!("El monitor no aceptó el cambio en el registro {addr:X}."))
+        Err(t!("The monitor did not accept the change to register {addr:X}.", "El monitor no aceptó el cambio en el registro {addr:X}."))
     }
 
     fn panel_id(&mut self, until: Instant) -> Res<String> {
         while Instant::now() < until {
             if self.send(Cmd::PanelId)? {
                 self.bus.sleep(45);
-                // En DisplayPort la respuesta llega en bloques de 16 bytes.
+                // Over DisplayPort the reply arrives in 16-byte blocks.
                 let mut b = [0u8; 32];
                 let (a, c) = b.split_at_mut(16);
                 if self.bus.read(a) && self.bus.read(c) {
@@ -176,16 +177,16 @@ impl<B: Bus, H: Handoff> Engine<B, H> {
             self.bus.sleep(15);
         }
         self.need_prime = true;
-        Err("El monitor no respondió al identificar el panel.".into())
+        Err(tr("The monitor did not answer when identifying the panel.", "El monitor no respondió al identificar el panel.").into())
     }
 
-    /// Escribir registros exige que panel, chip y firmware sean los conocidos.
+    /// Writing registers requires a known panel, chip and firmware.
     fn verify(&mut self, until: Instant) -> Res<()> {
         if self.verified {
             return Ok(());
         }
-        // Los códigos cortos van primero: la primera respuesta completa fija la dirección de lectura,
-        // y la del panel llega partida en dos bloques.
+        // Short codes go first: the first complete reply settles the read address,
+        // and the panel's reply arrives split in two blocks.
         let mut ok = true;
         for (code, want) in [(0xC9, 0), (0xC8, 0x5605), (0xC6, 0x45CC), (0xFD, 0x0074)] {
             ok &= self.get_vcp(code, until)? == want;
@@ -195,7 +196,7 @@ impl<B: Bus, H: Handoff> Engine<B, H> {
             && self.read_reg_sure(SIG_B0, until)? == 0xFF
             && self.read_reg_sure(GAIN_HI, until)? & 1 == 0;
         if !ok {
-            return Err("Firmware no reconocido: el local dimming queda bloqueado por seguridad.".into());
+            return Err(tr("Unknown firmware: local dimming stays locked for safety.", "Firmware no reconocido: el local dimming queda bloqueado por seguridad.").into());
         }
         self.verified = true;
         Ok(())
@@ -239,13 +240,13 @@ impl<B: Bus, H: Handoff> Engine<B, H> {
     }
 
     pub fn set_contrast(&mut self, v: u8) -> Res<()> {
-        self.set_vcp(VCP_CONTRAST, v).map_err(|e| or(e, "El monitor no aceptó el contraste."))
+        self.set_vcp(VCP_CONTRAST, v).map_err(|e| or(e, tr("The monitor did not accept the contrast.", "El monitor no aceptó el contraste.")))
     }
 
     pub fn set_brightness(&mut self, v: u8) -> Res<()> {
         self.set_vcp(VCP_BRIGHTNESS, v)
-            .map_err(|e| or(e, "El monitor no aceptó el brillo. Revisa si DCR o HDR están activos."))?;
-        // Con local dimming encendido por software, el brillo real va en otro registro.
+            .map_err(|e| or(e, tr("The monitor did not accept the brightness. Check whether DCR or HDR is on.", "El monitor no aceptó el brillo. Revisa si DCR o HDR están activos.")))?;
+        // With local dimming turned on by software, the real brightness lives in another register.
         if self.handoff.active() && !(self.hdr)() {
             let until = within(3000);
             self.verify(until)?;
@@ -260,7 +261,7 @@ impl<B: Bus, H: Handoff> Engine<B, H> {
         Ok(())
     }
 
-    /// No se verifica: al cambiar de entrada el monitor puede dejar de responder a este PC.
+    /// Not verified: after switching inputs the monitor may stop answering this PC.
     pub fn set_input(&mut self, v: u8) -> Res<()> {
         for _ in 0..3 {
             if self.send(Cmd::SetVcp(VCP_INPUT, v))? {
@@ -268,7 +269,7 @@ impl<B: Bus, H: Handoff> Engine<B, H> {
             }
             self.bus.sleep(40);
         }
-        Err("No se pudo enviar el cambio de entrada.".into())
+        Err(tr("The input change could not be sent.", "No se pudo enviar el cambio de entrada.").into())
     }
 
     pub fn set_dimming(&mut self, target: Dimming) -> Res<()> {
@@ -311,12 +312,12 @@ impl<B: Bus, H: Handoff> Engine<B, H> {
             exit = true;
         }
 
-        // Orden por etapas para no dejar la pantalla a oscuras ni con destellos:
-        // cada etapa se verifica antes de pasar a la siguiente.
+        // Staged order, so the screen neither goes dark nor flashes:
+        // each stage is verified before moving on to the next.
         let raising = target == Dimming::Off || (floor == 0xF5 && (old[5] != floor || old[6] != floor));
         let stages: &[&[usize]] =
             if raising { &[&[5, 6], &[1, 0], &[7, 2, 3, 4], &[8]] } else { &[&[7, 2, 3, 4], &[8], &[0, 1], &[5, 6]] };
-        // De Bajo con retroiluminación global a encendido también hace falta el orden de encendido.
+        // Going from Low with global backlight to on also needs the turn-on order.
         let stages: &[&[usize]] = if enter { &[&[7, 2, 3, 4], &[8], &[0, 1], &[5, 6]] } else { stages };
 
         let mut touched = Vec::new();
@@ -331,9 +332,9 @@ impl<B: Bus, H: Handoff> Engine<B, H> {
                     self.handoff.set(true);
                 }
                 return Err(if back {
-                    format!("{e} Se restauró el nivel anterior.")
+                    t!("{e} The previous level was restored.", "{e} Se restauró el nivel anterior.")
                 } else {
-                    format!("{e} No se pudo restaurar del todo: apaga y enciende el monitor.")
+                    t!("{e} It could not be fully restored: turn the monitor off and on.", "{e} No se pudo restaurar del todo: apaga y enciende el monitor.")
                 });
             }
         }
@@ -369,7 +370,7 @@ mod tests {
     use super::*;
     use std::collections::HashMap;
 
-    /// Monitor simulado: responde como el real y puede perder escrituras.
+    /// Simulated monitor: answers like the real one and can lose writes.
     struct Fake {
         vcp: HashMap<u8, u16>,
         reg: HashMap<u32, u8>,
@@ -401,7 +402,7 @@ mod tests {
             self.log.push(p.to_vec());
             self.n += 1;
             if self.drop_every > 0 && self.n % self.drop_every == 0 {
-                return true; // el monitor la perdió sin avisar
+                return true; // the monitor silently lost it
             }
             match *p {
                 [1, c] => {
@@ -426,7 +427,7 @@ mod tests {
                     let g = |x| self.reg[&x];
                     self.dark |= g(FLOOR1) == 0 && (g(STRENGTH) == 0 || g(ENABLE) & 0x40 == 0 || g(GAIN_LO) >> 4 == 0 || g(BL_MODE) & 4 == 0);
                 }
-                _ => panic!("comando inesperado {p:X?}"),
+                _ => panic!("unexpected command {p:X?}"),
             }
             true
         }
@@ -446,7 +447,7 @@ mod tests {
     fn engine() -> Engine<Fake, Flag> { Engine::new(Fake::new(), Flag(false), Box::new(|| false)) }
 
     #[test]
-    fn todos_los_cambios_de_nivel_y_vuelta_exacta() {
+    fn every_level_change_and_exact_return() {
         use Dimming::*;
         for drop_every in [0, 7] {
             for a in [Off, Low, Medium, High] {
@@ -458,10 +459,10 @@ mod tests {
                     e.set_dimming(b).unwrap();
                     assert_eq!(e.status().unwrap().dimming, Some(b), "{a:?}->{b:?}");
                     assert_eq!(e.bus.reg[&BL_MODE] & 4 != 0, b != Off);
-                    assert!(!e.bus.dark, "{a:?}->{b:?} pasó por un estado oscuro");
+                    assert!(!e.bus.dark, "{a:?}->{b:?} went through a dark state");
                     e.set_dimming(Off).unwrap();
                     let mut end = e.bus.reg.clone();
-                    end.insert(GLOBAL, start[&GLOBAL]); // sin efecto con local dimming apagado
+                    end.insert(GLOBAL, start[&GLOBAL]); // no effect while local dimming is off
                     assert_eq!(start, end);
                     assert!(!e.handoff.0);
                 }
@@ -470,14 +471,14 @@ mod tests {
     }
 
     #[test]
-    fn fallo_a_mitad_restaura_todo() {
+    fn failure_halfway_restores_everything() {
         let mut threads = Vec::new();
         for dead in [ENABLE, GAIN_LO, FLOOR1, FLOOR2, BL_MODE] {
             threads.push(std::thread::spawn(move || {
                 let mut e = engine();
                 let start = e.bus.reg.clone();
                 e.bus.dead = Some(dead);
-                assert!(e.set_dimming(Dimming::High).unwrap_err().contains("restauró"), "{dead:X}");
+                assert!(e.set_dimming(Dimming::High).unwrap_err().contains("was restored"), "{dead:X}");
                 assert_eq!(e.bus.reg, start);
                 assert!(!e.handoff.0);
             }));
@@ -486,7 +487,7 @@ mod tests {
     }
 
     #[test]
-    fn firmware_desconocido_no_escribe() {
+    fn unknown_firmware_never_writes() {
         let mut e = engine();
         e.bus.vcp.insert(0xC8, 0x1234);
         assert!(e.set_dimming(Dimming::High).is_err());
@@ -494,7 +495,7 @@ mod tests {
     }
 
     #[test]
-    fn brillo_contraste_y_entrada() {
+    fn brightness_contrast_and_input() {
         let mut e = engine();
         e.set_brightness(35).unwrap();
         e.set_contrast(70).unwrap();
@@ -510,7 +511,7 @@ mod tests {
     }
 
     #[test]
-    fn comandos_fuera_de_la_lista_se_rechazan() {
+    fn commands_off_the_list_are_rejected() {
         for c in [Cmd::SetVcp(0x04, 1), Cmd::SetVcp(0xFB, 0), Cmd::SetVcp(0x10, 101), Cmd::SetVcp(0x60, 0x13),
             Cmd::GetVcp(0xFB), Cmd::ReadReg(0x1234), Cmd::WriteReg(0x1234, 0, 0), Cmd::WriteReg(GLOBAL, 0, 0xFF),
             Cmd::WriteReg(BL_MODE, 0x00, 0xF3), Cmd::WriteReg(GAIN_LO, 0x43, 0x03)] {

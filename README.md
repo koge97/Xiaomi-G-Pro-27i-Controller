@@ -1,102 +1,108 @@
 <div align="center">
-<img src="icono/app.png" width="96" alt="">
+<img src="icon/app.png" width="96" alt="">
 
 # Xiaomi G Pro 27i Controller
 
-Controla el monitor **Xiaomi G Pro 27i Mini LED** desde Windows 11: brillo, contraste, **local dimming**, HDR y entrada.
+Control the **Xiaomi G Pro 27i Mini LED** monitor from Windows 11: brightness, contrast, **local dimming**, HDR and input.
 
-[**Descargar**](https://github.com/koge97/Xiaomi-G-Pro-27i-Controller/releases/latest) · [Análisis del firmware](docs/firmware/README.md)
+[**Download**](https://github.com/koge97/Xiaomi-G-Pro-27i-Controller/releases/latest) · [Firmware analysis](docs/firmware/README.md)
 
-<img src="docs/img/ventana.png" width="560" alt="Ventana principal"> <img src="docs/img/panel.png" width="290" alt="Panel rápido">
+<img src="docs/img/window.png" width="760" alt="Main window on the desktop">
 </div>
 
-> **English:** unofficial Windows 11 tray app for the Xiaomi G Pro 27i Mini LED monitor (NVIDIA GPU required). It controls brightness, contrast, local dimming, HDR and input over DDC/CI. The interface and docs are in Spanish.
+## Features
 
-## Qué hace
+- **Local dimming from the PC:** Off, Low, Medium and High. Windows offers no way to do this.
+- **Automatic local dimming:** switches to High when HDR turns on, and back to the previous level in SDR.
+- **Windows HDR** toggle, for this monitor only.
+- **Brightness, contrast and input** (DisplayPort 1/2, HDMI 1/2).
+- **Quick panel in the tray**, Windows 11 style, with two layouts.
+- **Global keyboard shortcuts** of your choice.
+- **Several monitors** of this model, together or one by one.
+- **Command line**, for scripts.
+- **English and Spanish.** It follows the Windows language; you can change it in *About*.
 
-- **Local dimming desde el PC:** Off, Bajo, Medio y Alto. Windows no ofrece ninguna forma de hacerlo.
-- **Local dimming automático:** pone Alto al activar HDR y recupera el nivel anterior al volver a SDR.
-- **HDR** de Windows, solo en este monitor.
-- **Brillo, contraste y entrada** (DisplayPort 1/2, HDMI 1/2).
-- **Panel rápido en la bandeja**, al estilo de Windows 11, con dos diseños.
-- **Atajos de teclado globales** a tu elección.
-- **Varios monitores** del mismo modelo, juntos o por separado.
-- **Línea de comandos**, para scripts.
+<div align="center">
+<img src="docs/img/quick-panel.png" width="420" alt="Quick panel above the taskbar">
+</div>
 
-## Requisitos
+## Requirements
 
-- Xiaomi G Pro 27i (`P27QBA-RGPGL`, aparece como `XMI27B2`).
-- Tarjeta **NVIDIA**, con el monitor conectado a ella.
-- Windows 11 de 64 bits.
+- Xiaomi G Pro 27i (`P27QBA-RGPGL`, listed as `XMI27B2`).
+- An **NVIDIA** graphics card, with the monitor connected to it.
+- 64-bit Windows 11.
 
-El local dimming solo se habilita si el programa reconoce el panel y el firmware (**1.0.0.7**). Con otra versión, lo demás sigue funcionando.
+Local dimming is only unlocked if the program recognises the panel and the firmware (**1.0.0.7**). Everything else still works with other versions.
 
-## Instalación
+## Installation
 
-En [Releases](https://github.com/koge97/Xiaomi-G-Pro-27i-Controller/releases/latest) hay dos opciones:
+[Releases](https://github.com/koge97/Xiaomi-G-Pro-27i-Controller/releases/latest) has two options:
 
-- `control-xiaomi-x.y.z-setup.exe`: instalador. No pide permisos de administrador.
-- `control-xiaomi-x.y.z-portatil.zip`: descomprimir y abrir.
+- `control-xiaomi-x.y.z-setup.exe`: installer. Does not need administrator rights.
+- `control-xiaomi-x.y.z-portable.zip`: unzip and run.
 
-El programa no está firmado, así que Windows puede mostrar un aviso de SmartScreen. Puedes comprobar la descarga con `SHA256SUMS.txt`, o compilarlo tú.
+The program is not signed, so Windows may show a SmartScreen warning. You can check your download against `SHA256SUMS.txt`, or build it yourself.
 
-## Uso
+## Usage
 
-Clic izquierdo en el icono de la bandeja: panel rápido. Clic derecho: abrir la ventana, iniciar con Windows o salir. Cerrar la ventana deja el programa en la bandeja.
+Left-click the tray icon for the quick panel. Right-click it to open the window, start with Windows or quit. Closing the window leaves the program in the tray.
 
 ```
-control-xiaomi estado
-control-xiaomi brillo 60
-control-xiaomi contraste 75
-control-xiaomi local off|bajo|medio|alto
+control-xiaomi status
+control-xiaomi brightness 60
+control-xiaomi contrast 75
+control-xiaomi local off|low|medium|high
 control-xiaomi hdr on|off
-control-xiaomi entrada dp1|dp2|hdmi1|hdmi2
-control-xiaomi monitor 2 brillo 60     (con varios; 1 = el de más a la izquierda)
-control-xiaomi --bandeja               (solo el icono)
+control-xiaomi input dp1|dp2|hdmi1|hdmi2
+control-xiaomi monitor 2 brightness 60   (with several; 1 = leftmost)
+control-xiaomi --tray                    (icon only)
 ```
 
-**Ten en cuenta**
+Every command also works in Spanish (`estado`, `brillo`, `contraste`, `local alto`, `entrada`, `--bandeja`), and the reply comes in the language of the command.
 
-- El cambio de local dimming es temporal: se pierde al desenchufar el monitor, y su menú puede mostrar otro nivel.
-- Si algo se ve raro, elige Off o desenchufa el monitor unos segundos.
+**Good to know**
 
-## Seguridad
+- The local dimming change is temporary: it is lost when the monitor is unplugged, and the monitor's own menu may show another level.
+- If something looks wrong, choose Off or unplug the monitor for a few seconds.
 
-- Solo puede enviar una **lista cerrada de comandos** ([`src/ddc.rs`](src/ddc.rs)). Los de fábrica, EEPROM y actualización de firmware no están en ella.
-- Comprueba cada cambio leyéndolo de vuelta y, si uno falla a medias, intenta restaurar el estado anterior.
-- No se conecta a internet.
+## Safety
 
-Está probado en una sola unidad. El uso con varios monitores solo se probó simulando el segundo. Se ofrece sin garantía: úsalo bajo tu responsabilidad.
+- It can only send a **closed list of commands** ([`src/ddc.rs`](src/ddc.rs)). Factory, EEPROM and firmware-update commands are not on it.
+- It reads every local dimming, brightness and contrast change back. If a local dimming change fails halfway, it tries to restore the previous state.
+- It does not connect to the internet.
 
-## Análisis del firmware
+It has been tested on a single unit. Support for several monitors was only tested by simulating the second one. There is no warranty: use it at your own risk.
 
-Este programa nació de curiosear el firmware del monitor. Lo que encontramos está en [`docs/firmware`](docs/firmware/README.md): cómo funciona el local dimming por dentro, las tablas de overdrive, los modos de imagen, el mapa de la EEPROM y la lista de comandos.
+## Firmware analysis
 
-## Compilar
+This program started out of curiosity about the monitor's firmware. The findings are in [`docs/firmware`](docs/firmware/README.md): how local dimming works inside, the overdrive tables, the picture modes, the EEPROM map and the list of commands.
 
-1. Instala [Rust](https://rustup.rs) con el destino `x86_64-pc-windows-gnu`.
-2. Descomprime [w64devkit](https://github.com/skeeto/w64devkit/releases) en `C:\Tools\w64devkit`. No lo añadas al PATH.
-3. Ejecuta:
+## Building
+
+1. Install [Rust](https://rustup.rs) with the `x86_64-pc-windows-gnu` target.
+2. Extract [w64devkit](https://github.com/skeeto/w64devkit/releases) to `C:\Tools\w64devkit`. Do not add it to the PATH.
+3. Run:
 
 ```
 cargo test
 cargo build --release
 ```
 
-`publicar.sh` (Git Bash) genera además el instalador con [Inno Setup 6](https://jrsoftware.org/isinfo.php); necesita Python.
+`release.sh` (Git Bash) also builds the installer with [Inno Setup 6](https://jrsoftware.org/isinfo.php); it needs Python.
 
-| Archivo | Contenido |
+| File | Contents |
 |---|---|
-| `src/ddc.rs` | Tramas y lista de comandos permitidos |
-| `src/engine.rs` | Cambios verificados, vuelta atrás y pruebas con un monitor simulado |
-| `src/win.rs` | NVAPI, pantallas y HDR |
-| `src/flyout.rs`, `src/shell.rs`, `src/hotkeys.rs` | Panel, integración con Windows y atajos |
-| `ui/app.slint` | Interfaz |
+| `src/ddc.rs` | Frames and list of allowed commands |
+| `src/engine.rs` | Verified changes, rollback and tests against a simulated monitor |
+| `src/win.rs` | NVAPI, displays and HDR |
+| `src/flyout.rs`, `src/shell.rs`, `src/hotkeys.rs` | Quick panel, Windows integration and shortcuts |
+| `src/lang.rs` | Language selection |
+| `ui/app.slint` | Interface |
 
-## Licencia
+## Licence
 
-Creado por [Koge](https://github.com/koge97). [GPL 3.0 o posterior](LICENSE).
+Created by [Koge](https://github.com/koge97). [GPL 3.0 or later](LICENSE).
 
-Incluye código de terceros con sus propias licencias, en [`licencias`](licencias). Parte de la comunicación con el monitor está portada de [xiaomi-gpro27i-local-dimming](https://github.com/abdull935/xiaomi-gpro27i-local-dimming) (MIT).
+It includes third-party code under its own licences, in [`licenses`](licenses). Part of the communication with the monitor is ported from [xiaomi-gpro27i-local-dimming](https://github.com/abdull935/xiaomi-gpro27i-local-dimming) (MIT).
 
-Proyecto no oficial, sin relación con Xiaomi. Las marcas pertenecen a sus dueños.
+Unofficial project, not affiliated with Xiaomi. Trademarks belong to their owners.
