@@ -1,54 +1,51 @@
-// The menu bar icon and its panel: a glass card with modules, like Control Center.
+// The menu bar icon and its panel, laid out like the system's own (Wi-Fi, Sound).
 import AppKit
 import SwiftUI
 
-private struct Module<Content: View>: View {
-    var title: String?
-    var value: String?
-    @ViewBuilder var content: Content
+private struct Title: View {
+    let text: String
+    var value = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if let title {
-                HStack {
-                    Text(title).font(.system(size: 13, weight: .semibold))
-                    Spacer()
-                    if let value { Text(value).font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary) }
-                }
-            }
-            content
+        HStack {
+            Text(text).font(.system(size: 13, weight: .semibold))
+            Spacer()
+            Text(value).font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .module()
     }
 }
 
-private extension View {
-    /// Inside the card, a plain tone: glass on glass is hard to read.
-    func module() -> some View { background(.primary.opacity(0.07), in: .rect(cornerRadius: 18)) }
-}
-
-/// A round button that fills with colour when it is on, with its state beside it.
-private struct RoundState: View {
-    let icon: String
-    let title: String
-    let state: String
+/// The round icon of the system's menus: it fills with colour when on.
+private struct RoundIcon: View {
+    let name: String
     let on: Bool
 
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: icon).font(.system(size: 14, weight: .semibold)).foregroundStyle(on ? .white : .primary)
-                .frame(width: 34, height: 34)
-                .background(on ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary.opacity(0.12)), in: .circle)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.system(size: 13, weight: .semibold))
-                Text(state).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
-            }
-            Spacer(minLength: 0)
+        Image(systemName: name).font(.system(size: 12, weight: .semibold)).foregroundStyle(on ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+            .frame(width: 26, height: 26)
+            .background(on ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary), in: .circle)
+    }
+}
+
+/// A row that lights up under the pointer, like a menu's.
+private struct RowStyle: ButtonStyle {
+    // Written out: "@State" needs the whole of Xcode since macOS 27's SDK.
+    private let hover = State(initialValue: false)
+
+    func makeBody(configuration: Configuration) -> some View { Row(hover: hover, pressed: configuration.isPressed, label: configuration.label) }
+
+    private struct Row<L: View>: View {
+        let hover: State<Bool>
+        let pressed: Bool
+        let label: L
+
+        var body: some View {
+            label.frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
+                .padding(.horizontal, 8).padding(.vertical, 3)
+                .background(.primary.opacity(pressed ? 0.16 : hover.wrappedValue ? 0.09 : 0), in: .rect(cornerRadius: 10))
+                .contentShape(.rect)
+                .onHover { hover.wrappedValue = $0 }
         }
-        .contentShape(.rect)
     }
 }
 
@@ -56,71 +53,100 @@ struct Panel: View {
     @EnvironmentObject var engine: Engine
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text(engine.modelName).font(.system(size: 13, weight: .bold))
+                Spacer()
+                if engine.busy { ProgressView().controlSize(.mini) }
+            }
+            .frame(height: 18)
+            .section()
             if let now = engine.now {
-                if now.monitors.count > 1 { Module { MonitorPicker().pickerStyle(.segmented).labelsHidden() } }
-                Module(title: tr("Brightness", "Brillo"), value: "\(now.brightness)") {
+                if now.monitors.count > 1 { MonitorPicker().pickerStyle(.segmented).labelsHidden().section() }
+                VStack(spacing: 6) {
+                    Title(text: tr("Brightness", "Brillo"), value: "\(now.brightness)")
                     ValueSlider(low: "sun.min.fill", high: "sun.max.fill", label: tr("Brightness", "Brillo"), value: now.brightness, binding: engine.binding(.brightness, now.brightness))
-                }
-                Module(title: tr("Contrast", "Contraste"), value: "\(now.contrast)") {
+                    Title(text: tr("Contrast", "Contraste"), value: "\(now.contrast)").padding(.top, 6)
                     ValueSlider(low: "circle", high: "circle.lefthalf.filled", label: tr("Contrast", "Contraste"), value: now.contrast, binding: engine.binding(.contrast, now.contrast))
                 }
-                Module(title: "Local dimming") {
-                    HStack(spacing: 8) {
-                        ForEach(0..<4) { i in
-                            Button { engine.ask(.level, UInt32(i)) } label: {
-                                VStack(spacing: 5) {
-                                    LevelPicture(level: i).frame(height: 38).clipShape(.rect(cornerRadius: 11))
-                                        .overlay { RoundedRectangle(cornerRadius: 11).strokeBorder(now.level == i ? AnyShapeStyle(.tint) : AnyShapeStyle(.white.opacity(0.18)), lineWidth: now.level == i ? 2.5 : 0.5) }
-                                    Text(levels[i]).font(.system(size: 11, weight: now.level == i ? .semibold : .regular))
-                                }
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(now.level == i ? .isSelected : [])
+                .section()
+                line
+                VStack(spacing: 8) {
+                    Title(text: "Local dimming")
+                    HStack(spacing: 8) { ForEach(0..<4, content: level) }
+                }
+                .section()
+                line
+                VStack(spacing: 0) {
+                    Button { engine.hdr.wrappedValue.toggle() } label: {
+                        HStack(spacing: 9) {
+                            RoundIcon(name: "sparkles.tv.fill", on: now.hdr == true)
+                            Text("HDR")
+                            Spacer()
+                            Text(now.hdr == true ? tr("On", "Activado") : tr("Off", "Desactivado")).foregroundStyle(.secondary)
                         }
                     }
-                }
-                HStack(spacing: 10) {
-                    Button { engine.hdr.wrappedValue.toggle() } label: {
-                        RoundState(icon: "sparkles.tv.fill", title: "HDR", state: now.hdr == true ? tr("On", "Activado") : tr("Off", "Desactivado"), on: now.hdr == true)
-                    }
-                    .buttonStyle(.plain).disabled(now.hdr == nil)
-                    .padding(12).module()
+                    .disabled(now.hdr == nil)
                     Menu {
                         ForEach(inputs, id: \.code) { i in
                             Button { engine.changeInput(i.code) } label: { if i.code == now.input { Label(i.name, systemImage: "checkmark") } else { Text(i.name) } }
                         }
                     } label: {
-                        RoundState(icon: "cable.connector", title: tr("Input", "Entrada"), state: engine.inputName, on: false)
+                        HStack(spacing: 9) {
+                            RoundIcon(name: "cable.connector", on: false)
+                            Text(tr("Input", "Entrada"))
+                            Spacer()
+                            Text(engine.inputName).foregroundStyle(.secondary)
+                            Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
+                        }
                     }
-                    .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
-                    .padding(12).module()
+                    .menuStyle(.button).menuIndicator(.hidden)
                 }
-                if engine.problem != nil { Module { Problem() } }
+                .buttonStyle(RowStyle())
+                .padding(.horizontal, 6).padding(.vertical, 5)
+                if engine.problem != nil { Problem().section() }
             } else {
-                Module { Missing().padding(.vertical, 8) }
+                Missing().section()
             }
-            HStack {
-                Button { engine.showWindow() } label: { Label(tr("Settings", "Ajustes"), systemImage: "gearshape").padding(.horizontal, 4) }.foregroundStyle(.primary)
-                Spacer()
-                if engine.busy { ProgressView().controlSize(.small) }
-                Spacer()
-                Button { NSApp.terminate(nil) } label: { Image(systemName: "power") }.foregroundStyle(.primary).help(tr("Quit", "Salir")).accessibilityLabel(tr("Quit", "Salir"))
+            line
+            VStack(spacing: 0) {
+                Button(tr("Monitor Settings…", "Ajustes del monitor…")) { engine.showWindow() }
+                Button(tr("Quit", "Salir")) { NSApp.terminate(nil) }
             }
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.capsule)
-            .controlSize(.large)
+            .buttonStyle(RowStyle())
+            .padding(.horizontal, 6).padding(.vertical, 5)
         }
-        .padding(12)
-        .glassEffect(.regular.tint(Color(nsColor: .windowBackgroundColor).opacity(0.55)), in: .rect(cornerRadius: 30))
+        .font(.system(size: 13))
+        .padding(.vertical, 5)
+        // The system's own glass, with nothing on top: a tint makes it look dirty.
+        .glassEffect(.regular, in: .rect(cornerRadius: 20))
         .scaleEffect(engine.panelOpen || still ? 1 : 0.86, anchor: engine.panelAnchor)
         .animation(engine.panelOpen ? .spring(duration: 0.34, bounce: 0.28) : .easeIn(duration: 0.16), value: engine.panelOpen)
-        .padding(12) // room for the shadow and the bounce
-        .frame(width: 364)
+        .padding(14) // room for the shadow and the bounce
+        .frame(width: 328)
         .fixedSize(horizontal: false, vertical: true)
         // Never dimmed: it is only on screen while in use.
         .environment(\.controlActiveState, .key)
     }
+
+    private var line: some View { Divider().padding(.horizontal, 14).padding(.vertical, 2) }
+
+    private func level(_ i: Int) -> some View {
+        let on = engine.now?.level == i
+        return Button { engine.ask(.level, UInt32(i)) } label: {
+            VStack(spacing: 5) {
+                LevelPicture(level: i).frame(height: 38).clipShape(.rect(cornerRadius: 9))
+                    .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(on ? AnyShapeStyle(.tint) : AnyShapeStyle(.white.opacity(0.18)), lineWidth: on ? 2.5 : 0.5) }
+                Text(levels[i]).font(.system(size: 11, weight: on ? .semibold : .regular))
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+private extension View {
+    func section() -> some View { padding(.horizontal, 14).padding(.vertical, 7) }
 }
 
 /// The monitor, with some zones lit while local dimming is on. It takes the menu bar's colour.
@@ -194,7 +220,7 @@ final class MenuBar: NSObject {
         let size = panel.contentViewController?.view.fittingSize ?? .zero
         let icon = bar.convertToScreen(button.convert(button.bounds, to: nil)), screen = (bar.screen ?? NSScreen.main)?.visibleFrame ?? .zero
         let x = min(max(icon.midX - size.width / 2, screen.minX), screen.maxX - size.width)
-        panel.setFrame(NSRect(x: x, y: min(icon.minY, screen.maxY) - size.height + 6, width: size.width, height: size.height), display: true)
+        panel.setFrame(NSRect(x: x, y: min(icon.minY, screen.maxY) - size.height + 8, width: size.width, height: size.height), display: true)
         Engine.shared.panelAnchor = UnitPoint(x: (icon.midX - x) / max(size.width, 1), y: 0)
         if !panel.isVisible { panel.alphaValue = 0 }
         panel.makeKeyAndOrderFront(nil)
