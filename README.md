@@ -94,7 +94,7 @@ Every command also works in Spanish (`estado`, `brillo`, `contraste`, `local alt
 
 **Linux:** load the I2C driver with `sudo modprobe i2c-dev` and run the program with `sudo`, or give your user access to `/dev/i2c-*`. Add `--hdr` if the monitor is showing HDR.
 
-**GNOME app (in development):** a native window made with GTK 4 and libadwaita, with a tray icon, for Ubuntu 26.04 or later. It has only been tried with a simulated monitor so far. `sh linux/deb.sh` builds the package, which also sets the permissions, so it does not need `sudo` to run.
+**GNOME app (in development):** a native window made with GTK 4 and libadwaita, with a tray icon, for Ubuntu 26.04 or later. It has only been tried with a simulated monitor so far. It also adds brightness, contrast and local dimming to Quick Settings, with an extension for GNOME 48 to 50 (tested on 50): open the app menu, **Add to Quick Settings**. After installing the package, sign out and back in first. `sh linux/deb.sh` builds the package, which also sets the permissions, so it does not need `sudo` to run.
 
 **Good to know**
 

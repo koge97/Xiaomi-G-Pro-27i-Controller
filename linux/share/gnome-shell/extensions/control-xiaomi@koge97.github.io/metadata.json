@@ -1,0 +1,7 @@
+{
+  "uuid": "control-xiaomi@koge97.github.io",
+  "name": "Xiaomi G Pro 27i Controller",
+  "description": "Brightness, contrast and local dimming of the Xiaomi G Pro 27i in Quick Settings. Needs the Xiaomi G Pro 27i Controller app.",
+  "shell-version": ["48", "49", "50"],
+  "url": "https://github.com/koge97/Xiaomi-G-Pro-27i-Controller"
+}

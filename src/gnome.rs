@@ -108,6 +108,10 @@ struct Ui {
     tray: RefCell<Option<ksni::blocking::Handle<Tray>>>,
     keys: RefCell<Vec<u32>>,
     current_input: Cell<u8>,
+    /// What the Quick Settings extension sees.
+    shared: RefCell<Shared>,
+    /// The extension is running: it replaces the tray icon.
+    extension: Cell<bool>,
     /// The program itself is moving the controls.
     quiet: Cell<bool>,
     tx: Sender<Task>,
@@ -141,6 +145,7 @@ impl Ui {
         let refresh = gtk::Button::builder().icon_name("view-refresh-symbolic").tooltip_text(tr("Refresh", "Actualizar")).action_name("app.refresh").build();
         let menu = gio::Menu::new();
         menu.append(Some(tr("Start at login", "Iniciar con la sesión")), Some("app.autostart"));
+        menu.append(Some(tr("Add to Quick Settings", "Añadir a los ajustes rápidos")), Some("app.extension"));
         let last = gio::Menu::new();
         last.append(Some(tr("About", "Acerca de")), Some("app.about"));
         last.append(Some(tr("Quit", "Salir")), Some("app.quit"));
@@ -218,6 +223,8 @@ impl Ui {
             tray: RefCell::new(None),
             keys: RefCell::default(),
             current_input: Cell::new(0),
+            shared: RefCell::default(),
+            extension: Cell::new(false),
             quiet: Cell::new(false),
         });
         ui.connect();
@@ -306,7 +313,7 @@ impl Ui {
         self.window.connect_close_request(move |w| {
             let Some(ui) = me.upgrade() else { return glib::Propagation::Proceed };
             // Stay in the background only if there is a way back or a level to keep.
-            if ui.tray.borrow().is_some() || hub::keeps() {
+            if ui.tray.borrow().is_some() || ui.extension.get() || hub::keeps() {
                 w.set_visible(false);
                 return glib::Propagation::Stop;
             }
@@ -370,6 +377,9 @@ impl Ui {
         if let Some(t) = self.tray.borrow().as_ref() {
             let (connected, level) = (seen.status.is_some(), level);
             t.update(move |t| (t.connected, t.level) = (connected, level));
+        }
+        if seen.status.is_none() || EDITS.load(SeqCst) == seen.edits {
+            self.share(seen.status, seen.model);
         }
         let Some(s) = seen.status else {
             let (text, code) = seen.error.unwrap_or_default();
@@ -466,6 +476,135 @@ impl ksni::Tray for Tray {
             }),
         ]
     }
+}
+
+// ---------------------------------------------------------------- Quick Settings extension
+
+const EXTENSION: &str = "control-xiaomi@koge97.github.io";
+const CONTROL: &str = "io.github.koge97.ControlXiaomi.Control";
+const CONTROL_PATH: &str = "/io/github/koge97/ControlXiaomi/Control";
+const CONTROL_XML: &str = r#"<node><interface name="io.github.koge97.ControlXiaomi.Control">
+  <method name="SetBrightness"><arg type="u" direction="in"/></method>
+  <method name="SetContrast"><arg type="u" direction="in"/></method>
+  <method name="SetLevel"><arg type="u" direction="in"/></method>
+  <method name="Refresh"/>
+  <method name="Open"/>
+  <property name="Connected" type="b" access="read"/>
+  <property name="Model" type="s" access="read"/>
+  <property name="Brightness" type="u" access="read"/>
+  <property name="Contrast" type="u" access="read"/>
+  <property name="Level" type="i" access="read"/>
+</interface></node>"#;
+
+#[derive(Clone, Copy, Default, PartialEq)]
+struct Shared {
+    status: Option<Status>,
+    model: &'static str,
+}
+
+impl Shared {
+    fn property(&self, name: &str) -> glib::Variant {
+        let s = self.status.as_ref();
+        match name {
+            "Connected" => s.is_some().to_variant(),
+            "Model" => self.model.to_variant(),
+            "Brightness" => s.map_or(0, |s| s.brightness as u32).to_variant(),
+            "Contrast" => s.map_or(0, |s| s.contrast as u32).to_variant(),
+            _ => s.and_then(|s| s.level).map_or(-1, |l| l as i32).to_variant(),
+        }
+    }
+}
+
+impl Ui {
+    /// Tells the extension what changed.
+    fn share(&self, status: Option<Status>, model: &'static str) {
+        let now = Shared { status, model };
+        if self.shared.replace(now) == now {
+            return;
+        }
+        let Some(bus) = self.window.application().and_then(|a| a.dbus_connection()) else { return };
+        let all = glib::VariantDict::new(None);
+        for name in ["Connected", "Model", "Brightness", "Contrast", "Level"] {
+            all.insert_value(name, &now.property(name));
+        }
+        let body = glib::Variant::tuple_from_iter([CONTROL.to_variant(), all.end(), Vec::<String>::new().to_variant()]);
+        let _ = bus.emit_signal(None, CONTROL_PATH, "org.freedesktop.DBus.Properties", "PropertiesChanged", Some(&body));
+    }
+
+    fn command(self: &Rc<Self>, name: &str, value: Option<u32>) {
+        let v = value.unwrap_or(0);
+        match name {
+            "SetBrightness" => self.change(Job::Brightness(v.min(100) as u8)),
+            "SetContrast" => self.change(Job::Contrast(v.min(100) as u8)),
+            "SetLevel" => self.change(Job::Level(Level::from_index(v.min(3) as i32))),
+            "Open" => self.window.present(),
+            _ => self.refresh(),
+        }
+    }
+}
+
+/// Offers the monitor to the extension, and steps aside with the tray icon while it runs.
+fn serve(ui: &Rc<Ui>, app: &adw::Application) {
+    let node = gio::DBusNodeInfo::for_xml(CONTROL_XML).expect("interface");
+    let Some((bus, about)) = app.dbus_connection().zip(node.lookup_interface(CONTROL)) else { return add_tray() };
+    let (commands, properties) = (Rc::downgrade(ui), Rc::downgrade(ui));
+    let done = bus.register_object(CONTROL_PATH, &about)
+        .method_call(move |_, _, _, _, name, args, answer| {
+            if let Some(ui) = commands.upgrade() {
+                ui.command(name, args.try_child_value(0).and_then(|v| v.get()));
+            }
+            answer.return_value(None);
+        })
+        .property(move |_, _, _, _, name| properties.upgrade().map_or_else(|| Shared::default().property(name), |ui| ui.shared.borrow().property(name)))
+        .build();
+    if done.is_ok() {
+        gio::bus_own_name_on_connection(&bus, CONTROL, gio::BusNameOwnerFlags::NONE, |_, _| {}, |_, _| {});
+    }
+    let (here, gone) = (Rc::downgrade(ui), Rc::downgrade(ui));
+    gio::bus_watch_name_on_connection(&bus, &format!("{ID}.Shell"), gio::BusNameWatcherFlags::NONE, move |_, _, _| {
+        if let Some(ui) = here.upgrade() {
+            ui.extension.set(true);
+            if let Some(t) = ui.tray.take() {
+                std::thread::spawn(move || t.shutdown().wait());
+            }
+        }
+    }, move |_, _| {
+        if let Some(ui) = gone.upgrade() {
+            ui.extension.set(false);
+            add_tray();
+        }
+    });
+}
+
+/// Without a tray (GNOME needs an extension; Ubuntu includes it) the program works the same.
+fn add_tray() {
+    std::thread::spawn(|| {
+        use ksni::blocking::TrayMethods;
+        if let Ok(t) = (Tray { connected: false, level: None }).spawn() {
+            on_ui(move |ui| {
+                if ui.extension.get() || ui.tray.borrow().is_some() {
+                    std::thread::spawn(move || t.shutdown().wait());
+                    return;
+                }
+                ui.tray.replace(Some(t));
+                ui.refresh();
+            });
+        }
+    });
+}
+
+/// Turns the extension on. GNOME only knows about extensions installed before signing in.
+fn enable_extension(ui: &Rc<Ui>) {
+    let name = "org.gnome.Shell.Extensions";
+    let on = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE).and_then(|bus| {
+        bus.call_sync(Some(name), "/org/gnome/Shell", name, "EnableExtension", Some(&(EXTENSION,).to_variant()), None, gio::DBusCallFlags::NONE, 3000, gio::Cancellable::NONE)
+    });
+    let on = on.ok().and_then(|v| v.try_child_value(0)?.get::<bool>()) == Some(true);
+    ui.toasts.add_toast(adw::Toast::new(if on {
+        tr("Added to Quick Settings", "Añadido a los ajustes rápidos")
+    } else {
+        tr("Sign out and back in, then try again", "Cierra la sesión, vuelve a entrar e inténtalo de nuevo")
+    }));
 }
 
 // ---------------------------------------------------------------- Desktop
@@ -578,6 +717,7 @@ fn start(app: &adw::Application) -> Rc<Ui> {
         app.set_accels_for_action(&format!("app.{name}"), keys);
     };
     action("refresh", &["<Ctrl>r", "F5"], |ui| ui.refresh());
+    action("extension", &[], enable_extension);
     action("about", &[], |ui| about(ui));
     action("quit", &["<Ctrl>q"], |ui| {
         if let Some(a) = ui.window.application() {
@@ -593,16 +733,7 @@ fn start(app: &adw::Application) -> Rc<Ui> {
     });
     app.add_action(&auto);
 
-    // Without a tray (GNOME needs an extension; Ubuntu includes it) the program works the same.
-    std::thread::spawn(|| {
-        use ksni::blocking::TrayMethods;
-        if let Ok(t) = (Tray { connected: false, level: None }).spawn() {
-            on_ui(move |ui| {
-                ui.tray.replace(Some(t));
-                ui.refresh();
-            });
-        }
-    });
+    serve(&ui, app);
     watch();
     let _ = ui.tx.send((0, if hub::keeps() { Job::Restore } else { Job::Refresh }));
     ui

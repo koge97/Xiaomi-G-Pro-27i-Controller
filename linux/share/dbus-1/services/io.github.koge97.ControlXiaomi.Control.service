@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=io.github.koge97.ControlXiaomi.Control
+Exec=/usr/bin/control-xiaomi --tray
