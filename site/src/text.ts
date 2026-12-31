@@ -77,7 +77,7 @@ const en = {
   },
   dl: {
     h2: 'Download', ver: 'Version', free: 'Free and open source, GPL 3.0',
-    items: { setup: ['Windows', 'Installer, no administrator rights needed'], portable: ['Windows, portable', 'Unzip and run'], mac: ['macOS', 'Apple Silicon, macOS 26 or later'], deb: ['GNOME', 'Package for Ubuntu 26.04 or later, experimental'], cli: ['Linux, command line', 'Any x86‑64 distribution, experimental'] },
+    items: { setup: ['Windows', 'Installer, no administrator rights needed'], portable: ['Windows, portable', 'Unzip and run'], mac: ['macOS', 'Apple Silicon, macOS 26 or later'], deb: ['Linux', 'GNOME app, package for Ubuntu 26.04 or later, experimental'], cli: ['Linux, command line', 'Any x86‑64 distribution, experimental'] },
     rec: 'For your system',
     warn: 'The first time you open it',
     w: [['Windows', 'The program is not signed, so SmartScreen may stop it. Choose “More info”, then “Run anyway”.'], ['macOS', 'Open it once. Then go to System Settings, Privacy & Security, and choose “Open Anyway”.']],
@@ -163,7 +163,7 @@ const es: typeof en = {
   },
   dl: {
     h2: 'Descargar', ver: 'Versión', free: 'Gratuita y de código abierto, GPL 3.0',
-    items: { setup: ['Windows', 'Instalador, sin permisos de administrador'], portable: ['Windows, portátil', 'Descomprime y ejecuta'], mac: ['macOS', 'Apple Silicon, macOS 26 o posterior'], deb: ['GNOME', 'Paquete para Ubuntu 26.04 o posterior, experimental'], cli: ['Linux, consola', 'Cualquier distribución x86‑64, experimental'] },
+    items: { setup: ['Windows', 'Instalador, sin permisos de administrador'], portable: ['Windows, portátil', 'Descomprime y ejecuta'], mac: ['macOS', 'Apple Silicon, macOS 26 o posterior'], deb: ['Linux', 'App para GNOME, paquete para Ubuntu 26.04 o posterior, experimental'], cli: ['Linux, consola', 'Cualquier distribución x86‑64, experimental'] },
     rec: 'Para tu sistema',
     warn: 'La primera vez que la abras',
     w: [['Windows', 'El programa no está firmado, así que SmartScreen puede detenerlo. Elige «Más información» y luego «Ejecutar de todas formas».'], ['macOS', 'Ábrela una vez. Después ve a Ajustes del Sistema, Privacidad y seguridad, y elige «Abrir igualmente».']],

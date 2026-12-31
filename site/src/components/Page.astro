@@ -121,7 +121,11 @@ const files = [['setup', 'win'], ['mac', 'mac'], ['deb', 'linux'], ['portable', 
         <div class="wrap cli">
           <div><h2>{t.cli.h2}</h2><p class="lead">{t.cli.p}</p></div>
           <div class="term" role="group" aria-label={t.cli.label}>
-            {t.cli.code.map(([a, b], i) => <p style={`--i:${i}`}><code><span aria-hidden="true">&gt; </span>{a}</code>{b && <samp>{b}</samp>}</p>)}
+            <div class="title" aria-hidden="true"><i></i><i></i><i></i><span>koge — -zsh — 80×24</span></div>
+            <div class="lines">
+              {t.cli.code.map(([a, b]) => <p><code><span class="at" aria-hidden="true">koge@mac ~ % </span><span class="cmd">{a}</span></code>{b && <samp>{b}</samp>}</p>)}
+              <p class="last" aria-hidden="true"><code><span class="at">koge@mac ~ % </span><b class="caret"></b></code></p>
+            </div>
           </div>
         </div>
         <div id="firmware" class="wrap fw">
@@ -188,9 +192,35 @@ const files = [['setup', 'win'], ['mac', 'mac'], ['deb', 'linux'], ['portable', 
       const menu = document.querySelector<HTMLDetailsElement>('.menu')!;
       document.addEventListener('click', (e) => { const x = e.target as Element; if (!menu.contains(x) || x.closest('.sheet a')) menu.open = false; });
       document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary')!.focus(); } });
-      // the terminal types its lines when it comes into view
-      const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('on'); io.unobserve(e.target); } }), { threshold: 0.4 });
-      document.querySelectorAll('.term').forEach((e) => io.observe(e));
+      // the terminal types its commands when it comes into view; the text is always there, only unseen
+      const term = document.querySelector<HTMLElement>('.term')!;
+      const lines = [...term.querySelectorAll<HTMLElement>('.lines p')];
+      const caret = term.querySelector<HTMLElement>('.caret')!;
+      const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+      const type = async () => {
+        for (const p of lines) {
+          p.classList.add('on');
+          const cmd = p.querySelector<HTMLElement>('.cmd');
+          if (!cmd) { p.querySelector('code')!.append(caret); break; }
+          const text = cmd.textContent!, rest = document.createElement('span');
+          const typed = document.createTextNode('');
+          rest.className = 'rest'; rest.textContent = text;
+          cmd.replaceChildren(typed, caret, rest);
+          await wait(450);
+          for (let i = 1; i <= text.length; i++) {
+            typed.data = text.slice(0, i); rest.textContent = text.slice(i);
+            await wait(text[i - 1] === ' ' ? 110 : 35 + Math.random() * 55);
+          }
+          await wait(320);
+          p.classList.add('done');
+          await wait(p.querySelector('samp') ? 650 : 250);
+        }
+      };
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        term.classList.add('wait');
+        const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); type(); } }, { threshold: 0.6 });
+        io.observe(term);
+      }
       // carousel: the slides are there twice, so it can go round without rewinding
       const show = document.querySelector<HTMLElement>('.show')!;
       const reel = show.querySelector<HTMLElement>('.reel')!;
