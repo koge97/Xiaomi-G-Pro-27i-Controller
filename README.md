@@ -3,12 +3,37 @@
 
 # Xiaomi G Pro 27i Controller
 
-Control the **Xiaomi G Pro 27i Mini LED** monitor from Windows 11: brightness, contrast, **local dimming**, HDR and input.
+**Your Xiaomi G Pro 27i, one click away. Simple to use, and right at home in Windows 11.**
+
+Brightness, contrast, **local dimming**, HDR and input, without reaching for the joystick behind the monitor.
 
 [**Download**](https://github.com/koge97/Xiaomi-G-Pro-27i-Controller/releases/latest) · [Firmware analysis](docs/firmware/README.md)
 
 <img src="docs/img/window.png" width="760" alt="Main window on the desktop">
 </div>
+
+## Simple by design
+
+- **Open it and it works.** It finds the monitor on its own: no setup, no accounts, no drivers to add.
+- **Everything in one click.** Click the tray icon, move a slider, done. Click anywhere else and the panel goes away.
+- **Plain controls.** One screen with sliders, switches and buttons, and no codes or technical menus.
+- **Out of the way.** It lives in the tray and can start with Windows.
+- **A single file.** Install it, or just run the portable version.
+
+## Made to look like Windows 11
+
+<div align="center">
+<img src="docs/img/quick-panel.png" width="560" alt="Quick panel above the taskbar">
+</div>
+
+It follows the Windows 11 design language, so it feels like part of the system:
+
+- **Mica** in the main window and **acrylic** in the quick panel, tinted by your own wallpaper.
+- A **quick panel** that slides out from behind the taskbar, like the system's volume and network panels.
+- Your **accent colour** and your **light or dark theme**, picked up automatically.
+- **Rounded corners, Fluent icons and the Segoe UI Variable font**, as in Windows Settings.
+- **Smooth, short animations**, which turn off if you disable them in Windows.
+- A **tray icon** that adapts to the colour of your taskbar.
 
 ## Features
 
@@ -16,15 +41,11 @@ Control the **Xiaomi G Pro 27i Mini LED** monitor from Windows 11: brightness, c
 - **Automatic local dimming:** switches to High when HDR turns on, and back to the previous level in SDR.
 - **Windows HDR** toggle, for this monitor only.
 - **Brightness, contrast and input** (DisplayPort 1/2, HDMI 1/2).
-- **Quick panel in the tray**, Windows 11 style, with two layouts.
+- **Two quick panel layouts:** every control, or just brightness and local dimming.
 - **Global keyboard shortcuts** of your choice.
 - **Several monitors** of this model, together or one by one.
 - **Command line**, for scripts.
 - **English and Spanish.** It follows the Windows language; you can change it in *About*.
-
-<div align="center">
-<img src="docs/img/quick-panel.png" width="420" alt="Quick panel above the taskbar">
-</div>
 
 ## Requirements
 
