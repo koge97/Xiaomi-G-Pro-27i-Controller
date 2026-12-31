@@ -15,7 +15,6 @@ const other = lang === 'en' ? base + 'es/' : base;
 const abs = (p: string) => new URL(p, Astro.site).href;
 const og = await getImage({ src: img('win-window'), format: 'jpg', width: 1060 });
 const get = [['win', r.setup.url], ['mac', r.mac.url], ['linux', r.deb.url], ['any', '#download']] as const;
-const osd = ['osd-main', 'osd-dimming', 'osd-light', 'osd-joystick', 'osd-notice', 'osd-factory'];
 const systems = [['win', 'c-win', 'c-win-panel'], ['mac', 'c-mac', 'c-mac-panel'], ['gnome', 'c-gnome', 'c-gnome-panel']] as const;
 const files = [['setup', 'win'], ['mac', 'mac'], ['deb', 'linux'], ['portable', ''], ['cli', '']] as const;
 ---
@@ -26,7 +25,7 @@ const files = [['setup', 'win'], ['mac', 'mac'], ['deb', 'linux'], ['portable', 
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{t.title}</title>
     <meta name="description" content={t.desc} />
-    <meta name="theme-color" content="#0b0806" />
+    <meta name="theme-color" content="#06080b" />
     <link rel="icon" type="image/png" href={base + 'icon.png'} />
     <link rel="canonical" href={abs(lang === 'en' ? base : base + 'es/')} />
     <link rel="alternate" hreflang="en" href={abs(base)} />
@@ -86,8 +85,8 @@ const files = [['setup', 'win'], ['mac', 'mac'], ['deb', 'linux'], ['portable', 
             ))}
           </div>
           <svg class="foot" viewBox="0 0 400 120" aria-hidden="true">
-            <defs><linearGradient id="neck" x1="0" x2="1"><stop offset="0" stop-color="#15110e" /><stop offset=".4" stop-color="#4a4039" /><stop offset="1" stop-color="#1c1713" /></linearGradient></defs>
-            <path d="M172 0h56v84h-56z" fill="url(#neck)" /><path d="M180 78h40l172 27-8 13-184-20-184 20-8-13z" fill="#2c2520" /><path d="M180 78h40l172 27-3 4-189-24-189 24-3-4z" fill="#5a4d43" />
+            <defs><linearGradient id="neck" x1="0" x2="1"><stop offset="0" stop-color="#0e1115" /><stop offset=".4" stop-color="#39404a" /><stop offset="1" stop-color="#13171c" /></linearGradient></defs>
+            <path d="M172 0h56v84h-56z" fill="url(#neck)" /><path d="M180 78h40l172 27-8 13-184-20-184 20-8-13z" fill="#20252c" /><path d="M180 78h40l172 27-3 4-189-24-189 24-3-4z" fill="#434d5a" />
           </svg>
         </div>
         {systems.map(([k]) => (
@@ -129,8 +128,17 @@ const files = [['setup', 'win'], ['mac', 'mac'], ['deb', 'linux'], ['portable', 
           <p class="lead">{t.fw.p}</p>
           <p class="links"><a href={`${REPO}/blob/main/docs/firmware/README.md`}>{t.fw.link}</a><a href={`${REPO}/blob/main/docs/firmware/OSD-SCREENS.md`}>{t.fw.screens}</a></p>
         </div>
-        <div class="reel" tabindex="0" role="region" aria-label={t.fw.cap}>
-          {osd.map((o, i) => <Image src={img(o)} alt={t.fw.alt[i]} format="webp" quality={90} draggable="false" />)}
+        <div class="show" role="group" aria-roledescription={t.fw.car.role} aria-label={t.fw.cap}>
+          <div class="reel" tabindex="0">
+            {[0, 1].map((copy) => t.fw.alt.map((name, i) => (
+              <figure class={i ? '' : 'on'} aria-hidden={copy ? 'true' : undefined}><Image src={img(`osd-${i + 1}`)} alt={name} format="webp" quality={90} loading="eager" draggable="false" /><figcaption>{name}</figcaption></figure>
+            )))}
+          </div>
+          <div class="ctl">
+            <button type="button" data-go="-1" aria-label={t.fw.car.prev}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg></button>
+            <button type="button" data-play aria-label={t.fw.car.pause} data-pause={t.fw.car.pause} data-resume={t.fw.car.play}><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ii" d="M9 6v12M15 6v12" /><path class="go" d="m9 6 9 6-9 6z" /></svg></button>
+            <button type="button" data-go="1" aria-label={t.fw.car.next}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></button>
+          </div>
         </div>
         <div class="wrap">
           <p class="cap">{t.fw.cap}</p>
@@ -138,18 +146,11 @@ const files = [['setup', 'win'], ['mac', 'mac'], ['deb', 'linux'], ['portable', 
         </div>
       </section>
 
-      <section class="wrap compat">
-        <div>
-          <h2>{t.compat.h2}</h2>
-          <p class="lead">{t.compat.p}</p>
-          <p class="note">{t.compat.note}</p>
-        </div>
-        <div>
+      <section class="wrap compat" aria-label={t.compat.label}>
           <table>
             <thead><tr>{t.compat.head.map((h) => (h ? <th scope="col">{h}</th> : <td></td>))}</tr></thead>
             <tbody>{t.compat.rows.map(([a, b, c]) => <tr><th scope="row">{a}</th><td>{b || '—'}</td><td>{c}</td></tr>)}</tbody>
           </table>
-        </div>
       </section>
 
       <section id="download" class="wrap dl">
@@ -185,12 +186,47 @@ const files = [['setup', 'win'], ['mac', 'mac'], ['deb', 'linux'], ['portable', 
       // the terminal types its lines when it comes into view
       const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('on'); io.unobserve(e.target); } }), { threshold: 0.4 });
       document.querySelectorAll('.term').forEach((e) => io.observe(e));
-      // drag the strip of screens with the mouse
-      const reel = document.querySelector<HTMLElement>('.reel')!;
-      let from = 0, at = 0, down = false;
+      // carousel: the slides are there twice, so it can go round without rewinding
+      const show = document.querySelector<HTMLElement>('.show')!;
+      const reel = show.querySelector<HTMLElement>('.reel')!;
+      const play = show.querySelector<HTMLButtonElement>('[data-play]')!;
+      const slides = [...reel.children] as HTMLElement[];
+      const n = slides.length / 2;
+      const step = () => slides[1].offsetLeft - slides[0].offsetLeft;
+      const now = () => Math.round(reel.scrollLeft / step());
+      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let paused = calm, over = false, seen = false, down = false, from = 0, at = 0, still = 0;
+      const jump = (i: number) => reel.scrollTo({ left: i * step(), behavior: 'instant' });
+      const go = (d: number) => {
+        let i = now();
+        if (i + d < 0) jump((i += n));
+        if (i + d >= 2 * n) jump((i -= n));
+        reel.scrollTo({ left: (i + d) * step(), behavior: calm ? 'instant' : 'smooth' });
+      };
+      const label = () => { show.classList.toggle('paused', paused); play.setAttribute('aria-label', (paused ? play.dataset.resume : play.dataset.pause)!); };
+      label();
+      reel.addEventListener('scroll', () => {
+        const i = now() % n;
+        slides.forEach((s, k) => s.classList.toggle('on', k % n === i));
+        clearTimeout(still);
+        still = window.setTimeout(() => { if (!down && now() >= n) jump(now() - n); }, 160);
+      });
+      show.querySelectorAll<HTMLElement>('[data-go]').forEach((b) => b.addEventListener('click', () => go(Number(b.dataset.go))));
+      play.addEventListener('click', () => { paused = !paused; label(); });
+      reel.addEventListener('keydown', (e) => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d) { e.preventDefault(); go(d); } });
+      reel.addEventListener('pointerenter', (e) => { over = e.pointerType === 'mouse'; });
+      reel.addEventListener('pointerleave', () => { over = false; });
+      reel.addEventListener('touchstart', () => { paused = true; label(); }, { passive: true });
       reel.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') return; down = true; from = e.clientX; at = reel.scrollLeft; reel.setPointerCapture(e.pointerId); reel.classList.add('drag'); });
       reel.addEventListener('pointermove', (e) => { if (down) reel.scrollLeft = at - (e.clientX - from); });
-      for (const n of ['pointerup', 'pointercancel']) reel.addEventListener(n, () => { down = false; reel.classList.remove('drag'); });
+      for (const ev of ['pointerup', 'pointercancel']) reel.addEventListener(ev, () => {
+        if (!down) return;
+        down = false;
+        reel.scrollTo({ left: now() * step(), behavior: 'smooth' });
+        setTimeout(() => reel.classList.remove('drag'), 450);
+      });
+      new IntersectionObserver(([e]) => { seen = e.isIntersecting; }, { threshold: 0.3 }).observe(reel);
+      setInterval(() => { if (!paused && !over && !down && seen && !document.hidden && !reel.matches(':focus-visible')) go(1); }, 3500);
     </script>
   </body>
 </html>

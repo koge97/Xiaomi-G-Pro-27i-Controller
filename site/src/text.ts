@@ -65,16 +65,15 @@ const en = {
     li: [
       ['Three speeds, one table', 'Fast, Faster and Fastest share the same overdrive table. Only the strength changes.'],
       ['Standard is not sRGB', 'The default picture mode ships in DCI‑P3, so colours on the desktop look more saturated.'],
-      ['Forgotten features', 'Picture in Picture and split screen still have their icons, and nothing that turns them on.'],
     ],
-    link: 'Read the analysis', screens: 'See the 81 screens', cap: 'Screens rebuilt from the firmware. Drag to see more.',
-    alt: ['Main menu of the monitor', 'Local dimming in the monitor’s menu', 'Back light effects', 'Joystick shortcuts', 'Resolution not supported notice', 'Factory menu'],
+    link: 'Read the analysis', screens: 'See the 81 screens', cap: 'Screens rebuilt from the firmware.',
+    car: { role: 'carousel', prev: 'Previous screen', next: 'Next screen', pause: 'Pause', play: 'Play' },
+    alt: ['Picture mode', 'Local dimming', 'Game mode', 'Response time', 'Color space', 'Back light effects', 'Input', 'Menu rotation'],
   },
   compat: {
-    h2: 'Made for one monitor', p: 'It recognises the P27QBA‑RGPGL and ignores any other screen you have connected. This is what has been tried on real hardware, and what has not.',
+    label: 'What has been tested',
     head: ['', 'Tested', 'Experimental'],
     rows: [['Monitor', 'Xiaomi G Pro 27i', 'Redmi G Pro 27'], ['System', 'Windows 11, macOS 27', 'Windows 10, macOS 26, Linux'], ['Graphics', 'NVIDIA, Apple M5', 'AMD, Intel, other Apple Silicon'], ['Several monitors', '', 'Only simulated']],
-    note: 'Dimming needs firmware 1.0.0.7. With other versions, the rest of the controls still work.',
   },
   dl: {
     h2: 'Download', ver: 'Version', free: 'Free and open source, GPL 3.0',
@@ -152,16 +151,15 @@ const es: typeof en = {
     li: [
       ['Tres velocidades, una tabla', 'Fast, Faster y Fastest usan la misma tabla de overdrive. Solo cambia la intensidad.'],
       ['Estándar no es sRGB', 'El modo de imagen inicial viene en DCI‑P3, así que el escritorio se ve más saturado.'],
-      ['Funciones olvidadas', 'Picture in Picture y pantalla dividida conservan sus iconos, pero nada las enciende.'],
     ],
-    link: 'Leer el análisis', screens: 'Ver las 81 pantallas', cap: 'Pantallas reconstruidas desde el firmware. Arrastra para ver más.',
-    alt: ['Menú principal del monitor', 'Local dimming en el menú del monitor', 'Efectos de la luz trasera', 'Accesos rápidos del joystick', 'Aviso de resolución no compatible', 'Menú de fábrica'],
+    link: 'Leer el análisis', screens: 'Ver las 81 pantallas', cap: 'Pantallas reconstruidas desde el firmware.',
+    car: { role: 'carrusel', prev: 'Pantalla anterior', next: 'Pantalla siguiente', pause: 'Pausar', play: 'Reanudar' },
+    alt: ['Modo de imagen', 'Local dimming', 'Modo juego', 'Tiempo de respuesta', 'Espacio de color', 'Efectos de la luz trasera', 'Entrada', 'Rotación del menú'],
   },
   compat: {
-    h2: 'Hecha para un solo monitor', p: 'Reconoce el P27QBA‑RGPGL e ignora cualquier otra pantalla que tengas conectada. Esto es lo que se probó en equipos reales, y lo que no.',
+    label: 'Qué está probado',
     head: ['', 'Probado', 'Experimental'],
     rows: [['Monitor', 'Xiaomi G Pro 27i', 'Redmi G Pro 27'], ['Sistema', 'Windows 11, macOS 27', 'Windows 10, macOS 26, Linux'], ['Gráfica', 'NVIDIA, Apple M5', 'AMD, Intel, otros Apple Silicon'], ['Varios monitores', '', 'Solo simulado']],
-    note: 'El local dimming necesita el firmware 1.0.0.7. Con otras versiones, el resto de los controles funciona igual.',
   },
   dl: {
     h2: 'Descargar', ver: 'Versión', free: 'Gratuita y de código abierto, GPL 3.0',

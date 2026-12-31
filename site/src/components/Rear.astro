@@ -3,21 +3,21 @@ const { label } = Astro.props;
 ---
 <svg class="rear" viewBox="0 0 800 640" role="img" aria-label={label}>
   <defs>
-    <linearGradient id="shell" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#857b73" /><stop offset=".5" stop-color="#514841" /><stop offset=".505" stop-color="#443c36" /><stop offset="1" stop-color="#2a2420" /></linearGradient>
-    <radialGradient id="cast" cx="400" cy="226" r="330" gradientUnits="userSpaceOnUse"><stop offset=".28" stop-color="#ff7a1a" stop-opacity=".75" /><stop offset=".55" stop-color="#ff6a00" stop-opacity=".22" /><stop offset="1" stop-color="#ff6a00" stop-opacity="0" /></radialGradient>
-    <linearGradient id="arm" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4d443d" /><stop offset=".35" stop-color="#b3a79d" /><stop offset="1" stop-color="#5a5048" /></linearGradient>
-    <linearGradient id="armlit" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7a1a" stop-opacity=".5" /><stop offset=".45" stop-color="#ff7a1a" stop-opacity="0" /><stop offset="1" stop-color="#0b0806" stop-opacity=".45" /></linearGradient>
-    <radialGradient id="hub"><stop offset="0" stop-color="#0d0a08" /><stop offset="1" stop-color="#221c18" /></radialGradient>
+    <linearGradient id="shell" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#737b85" /><stop offset=".5" stop-color="#414851" /><stop offset=".505" stop-color="#363c44" /><stop offset="1" stop-color="#20242a" /></linearGradient>
+    <radialGradient id="cast" cx="400" cy="226" r="330" gradientUnits="userSpaceOnUse"><stop offset=".28" stop-color="#00efff" stop-opacity=".75" /><stop offset=".55" stop-color="#00c8e6" stop-opacity=".22" /><stop offset="1" stop-color="#00c8e6" stop-opacity="0" /></radialGradient>
+    <linearGradient id="arm" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3d444d" /><stop offset=".35" stop-color="#9da7b3" /><stop offset="1" stop-color="#48505a" /></linearGradient>
+    <linearGradient id="armlit" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#00efff" stop-opacity=".5" /><stop offset=".45" stop-color="#00efff" stop-opacity="0" /><stop offset="1" stop-color="#06080b" stop-opacity=".45" /></linearGradient>
+    <radialGradient id="hub"><stop offset="0" stop-color="#080a0d" /><stop offset="1" stop-color="#181c22" /></radialGradient>
     <clipPath id="body"><path d="M64 58 Q400 18 736 58 Q750 60 751 76 L751 388 Q750 404 736 407 Q400 440 64 407 Q50 404 49 388 L49 76 Q50 60 64 58Z" /></clipPath>
     <filter id="blur" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="20" /></filter>
   </defs>
-  <rect x="20" y="16" width="760" height="438" rx="6" fill="#1b1613" stroke="#3a312b" stroke-width="2" />
+  <rect x="20" y="16" width="760" height="438" rx="6" fill="#13161b" stroke="#2b313a" stroke-width="2" />
   <g clip-path="url(#body)"><path d="M40 0h720v460H40z" fill="url(#shell)" /><path class="glow" d="M40 0h720v460H40z" fill="url(#cast)" /></g>
-  <circle class="glow" cx="400" cy="226" r="98" fill="none" stroke="#ff7a1a" stroke-width="36" filter="url(#blur)" />
-  <circle cx="400" cy="226" r="98" fill="none" stroke="#ff8526" stroke-width="13" /><circle cx="400" cy="226" r="98" fill="none" stroke="#ffd2a3" stroke-width="3" />
+  <circle class="glow" cx="400" cy="226" r="98" fill="none" stroke="#00efff" stroke-width="36" filter="url(#blur)" />
+  <circle cx="400" cy="226" r="98" fill="none" stroke="#00efff" stroke-width="13" /><circle cx="400" cy="226" r="98" fill="none" stroke="#d0fcff" stroke-width="3" />
   <circle cx="400" cy="226" r="90" fill="url(#hub)" />
   <path d="M368 206 Q368 176 400 176 Q432 176 432 206 L434 604 L366 604Z" fill="url(#arm)" /><path d="M368 206 Q368 176 400 176 Q432 176 432 206 L434 604 L366 604Z" fill="url(#armlit)" />
-  <rect x="389" y="506" width="22" height="42" rx="11" fill="#14100d" stroke="#7d7168" />
-  <path d="M262 606 L538 606 L548 622 L252 622Z" fill="#3a312b" />
-  <circle cx="96" cy="362" r="9" fill="#5b5049" stroke="#8a7e75" stroke-width="2" />
+  <rect x="389" y="506" width="22" height="42" rx="11" fill="#0d1014" stroke="#68717d" />
+  <path d="M262 606 L538 606 L548 622 L252 622Z" fill="#2b313a" />
+  <circle cx="96" cy="362" r="9" fill="#49505b" stroke="#757e8a" stroke-width="2" />
 </svg>
