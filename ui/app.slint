@@ -1,0 +1,995 @@
+import { Button, Palette, ScrollView, Slider, Spinner } from "std-widgets.slint";
+
+// Colores de WinUI 3 (tema claro y oscuro).
+global Theme {
+    out property <bool> dark: Palette.color-scheme == ColorScheme.dark;
+    out property <color> window: dark ? #202020 : #f3f3f3;
+    // Semitransparentes, como en WinUI: dejan ver Mica o el acrílico.
+    out property <color> card: dark ? #ffffff0d : #ffffffb3;
+    out property <color> dialog: dark ? #2b2b2b : #fbfbfb;
+    out property <color> card-hover: dark ? #ffffff18 : #f9f9f980;
+    out property <color> stroke: dark ? #00000030 : #00000014;
+    out property <color> control-stroke: dark ? #ffffff16 : #00000020;
+    out property <color> text: dark ? #ffffff : #1b1b1b;
+    out property <color> text2: dark ? #c5c5c5 : #5d5d5d;
+    out property <color> accent: Palette.accent-background;
+    out property <color> on-accent: Palette.accent-foreground;
+    out property <string> icons: "Segoe Fluent Icons";
+}
+
+export struct HotkeyRow { title: string, combo: string, taken: bool }
+
+export global Hotkeys {
+    in property <[HotkeyRow]> rows;
+    in property <int> recording: -1;
+    callback record(int);
+    callback clear(int);
+}
+
+// Estado compartido. Cada ventana tiene su copia y Rust las mantiene iguales.
+export global Monitor {
+    in-out property <bool> connected;
+    in-out property <bool> busy: true;
+    in-out property <bool> hdr;
+    in-out property <string> error;
+    in-out property <float> brightness;
+    in-out property <float> contrast;
+    in-out property <int> dimming: -1; // 0 Off, 1 Bajo, 2 Medio, 3 Alto, -1 desconocido
+    in-out property <int> source;      // código de la entrada activa
+
+    in-out property <[string]> names; // un nombre por Xiaomi conectado
+    in-out property <int> selected;
+    in-out property <bool> hdr-supported;
+    in-out property <bool> auto-dimming;
+    in-out property <bool> motion: true; // "Efectos de animación" de Windows
+    in-out property <[float]> levels; // brillo de cada monitor; -1 si no respondió
+    in-out property <float> all-level;
+    in-out property <int> layout; // panel rápido: 0 completo, 1 brillo por monitor
+    callback set-level(int, int);
+    callback set-all(int);
+    in-out property <int> all-dimming: -1; // nivel común; -1 si no coinciden
+    callback choose-all-dimming(int);
+    callback choose-layout(int);
+
+    callback select(int);
+    callback set-hdr(int); // 0 o 1
+    callback set-auto-dimming(bool);
+    callback edited; // el usuario está moviendo un control: descarta lecturas en curso
+    callback set-brightness(int);
+    callback set-contrast(int);
+    callback set-dimming(int);
+    callback set-input(int);
+    callback refresh;
+
+    public pure function input-name(code: int) -> string {
+        code == 15 ? "DisplayPort 1" : code == 16 ? "DisplayPort 2" : code == 17 ? "HDMI 1" : code == 18 ? "HDMI 2" : "desconocida"
+    }
+    out property <string> summary: connected ? input-name(source) + (hdr ? " · HDR" : " · SDR")
+        : busy ? "Conectando…" : "Sin conexión";
+}
+
+// Tiempos de WinUI. Cero si Windows tiene las animaciones desactivadas.
+global Motion {
+    out property <duration> fast: Monitor.motion ? 120ms : 0ms;
+    out property <duration> normal: Monitor.motion ? 200ms : 0ms;
+    out property <duration> slow: Monitor.motion ? 320ms : 0ms;
+}
+
+component Card inherits Rectangle {
+    background: Theme.card;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: Theme.stroke;
+}
+
+component Icon inherits Text {
+    font-family: Theme.icons;
+    font-size: 20px;
+    color: Theme.text;
+    width: 24px;
+    vertical-alignment: center;
+    horizontal-alignment: center;
+    accessible-role: none;
+}
+
+component Heading inherits Text {
+    color: Theme.text;
+    font-size: 14px;
+    vertical-alignment: center;
+}
+
+component Note inherits Text {
+    color: Theme.text2;
+    font-size: 12px;
+    wrap: word-wrap;
+}
+
+component SliderRow inherits HorizontalLayout {
+    in property <string> icon;
+    in property <string> title;
+    in property <bool> enabled;
+    in-out property <float> value;
+    callback commit(int);
+
+    in property <bool> show-title: true;
+    function edited() {
+        Monitor.edited();
+        wait.running = false;
+        wait.running = true;
+    }
+
+    // Al cambiar de monitor, no enviar al nuevo un ajuste pendiente del anterior.
+    property <int> target: Monitor.selected;
+    changed target => { wait.running = false; }
+
+    spacing: 14px;
+    Icon { text: root.icon; }
+    if root.show-title: Heading { text: root.title; width: 76px; }
+    TouchArea {
+        horizontal-stretch: 1;
+        // Rueda del ratón: de 2 en 2.
+        scroll-event(e) => {
+            if (!root.enabled || e.delta-y == 0) { return reject; }
+            root.value = clamp(round(root.value) + (e.delta-y > 0 ? 2 : -2), 0, 100);
+            root.edited();
+            return accept;
+        }
+        HorizontalLayout {
+            Slider {
+                minimum: 0;
+                maximum: 100;
+                step: 1;
+                enabled: root.enabled;
+                value <=> root.value;
+                accessible-label: root.title;
+                changed => { root.edited(); }
+            }
+        }
+    }
+    // Se envía al hacer una pausa, no en cada paso.
+    wait := Timer {
+        interval: 200ms;
+        running: false;
+        triggered => { self.running = false; root.commit(round(root.value)); }
+    }
+    Heading { text: round(root.value); width: 28px; horizontal-alignment: right; }
+}
+
+component BrightnessRow inherits SliderRow {
+    icon: "\u{E706}";
+    title: "Brillo";
+    enabled: Monitor.connected;
+    value <=> Monitor.brightness;
+    commit(v) => { Monitor.set-brightness(v); }
+}
+
+component ContrastRow inherits SliderRow {
+    icon: "\u{E7A1}";
+    title: "Contraste";
+    enabled: Monitor.connected;
+    value <=> Monitor.contrast;
+    commit(v) => { Monitor.set-contrast(v); }
+}
+
+component SliderCard inherits Card {
+    HorizontalLayout {
+        padding: 16px;
+        padding-top: 14px;
+        padding-bottom: 14px;
+        @children
+    }
+}
+
+component Choice inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected;
+    in property <bool> enabled;
+    callback clicked;
+
+    height: 34px;
+    horizontal-stretch: 1;
+    preferred-width: 0px;
+    min-width: 40px;
+    border-radius: 4px;
+    border-width: scope.has-focus ? 2px : 1px;
+    border-color: scope.has-focus ? Theme.text : selected ? Theme.accent : Theme.control-stroke;
+    background: selected ? Theme.accent : touch.has-hover && enabled ? Theme.card-hover : Theme.card;
+    opacity: enabled ? 1.0 : 0.5;
+    animate background { duration: Motion.fast; }
+
+    accessible-role: radio-button;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+
+    scope := FocusScope {
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { root.clicked(); return accept; }
+            return reject;
+        }
+    }
+    touch := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
+    VerticalLayout {
+        alignment: center;
+        Text {
+            text: root.text;
+            font-size: 13px;
+            horizontal-alignment: center;
+            color: root.selected ? Theme.on-accent : Theme.text;
+        }
+    }
+}
+
+// ToggleSwitch de WinUI
+component Toggle inherits Rectangle {
+    in property <bool> on;
+    in property <bool> enabled: true;
+    in property <string> label;
+    callback toggled;
+
+    width: 40px;
+    height: 20px;
+    border-radius: 10px;
+    border-width: scope.has-focus ? 2px : on ? 0px : 1px;
+    border-color: scope.has-focus ? Theme.text : Theme.text2;
+    background: on ? Theme.accent : transparent;
+    opacity: enabled ? 1.0 : 0.4;
+    animate background { duration: Motion.fast; }
+
+    accessible-role: switch;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.on;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if (root.enabled) { root.toggled(); } }
+
+    Rectangle {
+        property <length> size: touch.has-hover && root.enabled ? 14px : 12px;
+        x: root.on ? parent.width - 10px - self.width / 2 : 10px - self.width / 2;
+        width: self.size;
+        height: self.size;
+        border-radius: self.size / 2;
+        background: root.on ? Theme.on-accent : Theme.text2;
+        animate x { duration: Motion.normal; easing: cubic-bezier(0, 0, 0, 1); }
+        animate width, height { duration: Motion.fast; }
+    }
+    scope := FocusScope {
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { root.toggled(); return accept; }
+            return reject;
+        }
+    }
+    touch := TouchArea { enabled: root.enabled; clicked => { root.toggled(); } }
+}
+
+component HdrToggle inherits Toggle {
+    label: "HDR";
+    on: Monitor.hdr;
+    enabled: Monitor.connected && (Monitor.hdr-supported || Monitor.hdr);
+    toggled => { Monitor.set-hdr(Monitor.hdr ? 0 : 1); }
+}
+
+component ToggleLine inherits HorizontalLayout {
+    in property <string> icon;
+    in property <string> title;
+    in property <string> note;
+    spacing: 14px;
+    Icon { text: root.icon; }
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: center;
+        Heading { text: root.title; }
+        Note { text: root.note; }
+    }
+    VerticalLayout { alignment: center; @children }
+}
+
+// Solo se usa con dos o más Xiaomi conectados.
+component MonitorChoices inherits HorizontalLayout {
+    spacing: 6px;
+    for name[i] in Monitor.names: Choice {
+        text: name;
+        selected: Monitor.selected == i;
+        enabled: true;
+        clicked => { if (Monitor.selected != i) { Monitor.select(i); } }
+    }
+}
+
+component DimmingChoices inherits HorizontalLayout {
+    in property <int> level: Monitor.dimming;
+    callback picked(int);
+    picked(i) => { Monitor.set-dimming(i); }
+    spacing: 6px;
+    for name[i] in ["Off", "Bajo", "Medio", "Alto"]: Choice {
+        text: name;
+        selected: Monitor.connected && root.level == i;
+        enabled: Monitor.connected;
+        clicked => { if (root.level != i) { root.picked(i); } }
+    }
+}
+
+component InputChoices inherits HorizontalLayout {
+    in property <bool> short;
+    callback picked(int);
+    spacing: 6px;
+    for code in [15, 16, 17, 18]: Choice {
+        text: root.short && code == 15 ? "DP 1" : root.short && code == 16 ? "DP 2" : Monitor.input-name(code);
+        selected: Monitor.connected && Monitor.source == code;
+        enabled: Monitor.connected;
+        clicked => { if (Monitor.source != code) { root.picked(code); } }
+    }
+}
+
+component ChoiceCard inherits Card {
+    in property <string> icon;
+    in property <string> title;
+    in property <string> note;
+    VerticalLayout {
+        padding: 16px;
+        padding-top: 14px;
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 14px;
+            Icon { text: root.icon; }
+            VerticalLayout {
+                alignment: center;
+                Heading { text: root.title; }
+                Note { text: root.note; }
+            }
+        }
+        @children
+    }
+}
+
+// ContentDialog de confirmación. Se muestra con input distinto de 0.
+component InputDialog inherits Rectangle {
+    in-out property <int> input;
+    in property <length> inset: 24px;
+    private property <float> shown: 0;
+    init => { root.shown = 1; }
+    animate shown { duration: Motion.normal; easing: cubic-bezier(0, 0, 0, 1); }
+    background: #000000.with-alpha(0.3 * root.shown);
+    TouchArea { }
+    FocusScope {
+        init => { self.focus(); }
+        key-pressed(e) => {
+            if (e.text == Key.Escape) { root.input = 0; return accept; }
+            return reject;
+        }
+    }
+    Card {
+        width: min(400px, parent.width - 32px);
+        height: dialog.preferred-height;
+        y: (parent.height - self.height) / 2 + (1 - root.shown) * 20px;
+        opacity: root.shown;
+        background: Theme.dialog;
+        border-color: Theme.control-stroke;
+        drop-shadow-blur: 24px;
+        drop-shadow-color: #00000060;
+        dialog := VerticalLayout {
+            padding: root.inset;
+            spacing: 12px;
+            Text {
+                text: "¿Cambiar a " + Monitor.input-name(root.input) + "?";
+                color: Theme.text;
+                font-size: 20px;
+                font-weight: 600;
+                wrap: word-wrap;
+            }
+            Text {
+                text: "El monitor dejará de mostrar este PC. Si no hay nada conectado ahí, vuelve con el joystick: Entrada → " + Monitor.input-name(Monitor.source) + ".";
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                padding-top: 8px;
+                spacing: 8px;
+                Button {
+                    text: "Cambiar";
+                    primary: true;
+                    horizontal-stretch: 1;
+                    clicked => { Monitor.set-input(root.input); root.input = 0; }
+                }
+                Button { text: "Cancelar"; horizontal-stretch: 1; clicked => { root.input = 0; } }
+            }
+        }
+    }
+}
+
+component NavItem inherits Rectangle {
+    in property <string> icon;
+    in property <string> text;
+    in property <bool> selected;
+    callback clicked;
+    height: 36px;
+    border-radius: 4px;
+    border-width: scope.has-focus ? 2px : 0px;
+    border-color: Theme.text;
+    background: selected || touch.has-hover ? (Theme.dark ? #ffffff10 : #0000000a) : transparent;
+    animate background { duration: Motion.fast; }
+    accessible-role: tab;
+    accessible-label: root.text;
+    accessible-item-selected: root.selected;
+    accessible-action-default => { root.clicked(); }
+    scope := FocusScope {
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { root.clicked(); return accept; }
+            return reject;
+        }
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+    HorizontalLayout {
+        padding-left: 12px;
+        spacing: 12px;
+        Icon { text: root.icon; font-size: 16px; }
+        Heading { text: root.text; horizontal-stretch: 1; }
+    }
+}
+
+component PageTitle inherits Text {
+    color: Theme.text;
+    font-family: "Segoe UI Variable Display";
+    font-size: 26px;
+    font-weight: 600;
+}
+
+// La página entra subiendo y apareciendo, como en la configuración de Windows 11.
+component PageHost inherits Rectangle {
+    in property <bool> active;
+    private property <float> shown: active ? 1 : 0;
+    x: 0;
+    y: (1 - shown) * 36px;
+    visible: active;
+    opacity: shown;
+    animate shown { duration: active ? Motion.slow : 0ms; easing: cubic-bezier(0.1, 0.9, 0.2, 1); }
+    @children
+}
+
+component Bar inherits Rectangle {
+    height: 4px;
+    border-radius: 2px;
+    background: Theme.accent;
+}
+
+// Tarjeta para elegir un diseño del panel, con una miniatura.
+component LayoutOption inherits Card {
+    in property <string> title;
+    in property <string> note;
+    in property <int> index;
+    property <bool> selected: Monitor.layout == index;
+    height: 112px;
+    border-width: scope.has-focus || selected ? 2px : 1px;
+    border-color: scope.has-focus ? Theme.text : selected ? Theme.accent : Theme.stroke;
+    background: touch.has-hover ? Theme.card-hover : Theme.card;
+    animate background, border-color { duration: Motion.fast; }
+    accessible-role: radio-button;
+    accessible-label: root.title;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    accessible-action-default => { Monitor.choose-layout(root.index); }
+    scope := FocusScope {
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { Monitor.choose-layout(root.index); return accept; }
+            return reject;
+        }
+    }
+    touch := TouchArea { clicked => { Monitor.choose-layout(root.index); } }
+    HorizontalLayout {
+        padding: 16px;
+        spacing: 16px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 72px;
+                height: 80px;
+                border-radius: 5px;
+                border-width: 1px;
+                border-color: Theme.control-stroke;
+                background: Theme.dark ? #00000030 : #0000000c;
+                VerticalLayout { padding: 9px; alignment: center; spacing: 7px; @children }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Heading { text: root.title; }
+            Note { text: root.note; }
+        }
+        Icon {
+            text: "\u{E73E}";
+            font-size: 16px;
+            color: Theme.accent;
+            opacity: root.selected ? 1 : 0;
+            animate opacity { duration: Motion.normal; }
+        }
+    }
+}
+
+component PanelPage inherits VerticalLayout {
+    padding: 20px;
+    spacing: 8px;
+    alignment: start;
+    PageTitle { text: "Panel rápido"; }
+    Note { text: "Lo que se abre al hacer clic en el icono de la bandeja."; }
+    Rectangle { height: 4px; }
+    LayoutOption {
+        index: 0;
+        title: "Completo";
+        note: "Brillo, contraste, HDR, local dimming y entrada. Con varios monitores, eliges cuál controlar.";
+        Bar { }
+        Bar { }
+        HorizontalLayout { spacing: 3px; for i in 4: Rectangle { height: 9px; border-radius: 2px; background: i == 0 ? Theme.accent : Theme.control-stroke; } }
+        HorizontalLayout { spacing: 3px; for i in 4: Rectangle { height: 9px; border-radius: 2px; background: i == 1 ? Theme.accent : Theme.control-stroke; } }
+    }
+    LayoutOption {
+        index: 1;
+        title: "Brillo por monitor y local dimming";
+        note: "Un deslizador de brillo por cada Xiaomi, y uno para moverlos juntos. El local dimming se aplica a todos a la vez.";
+        Bar { }
+        Bar { }
+        Bar { }
+        HorizontalLayout { spacing: 3px; for i in 4: Rectangle { height: 9px; border-radius: 2px; background: i == 0 ? Theme.accent : Theme.control-stroke; } }
+    }
+}
+
+component HotkeysPage inherits VerticalLayout {
+    padding: 20px;
+    spacing: 8px;
+    PageTitle { text: "Atajos de teclado"; }
+    Note { text: "Funcionan con cualquier programa delante, mientras el icono esté en la bandeja. Usa Ctrl o Alt más otra tecla, o una tecla F1-F24. Se aplican al monitor elegido."; }
+    ScrollView {
+        vertical-stretch: 1;
+        VerticalLayout {
+            alignment: start;
+            spacing: 4px;
+            padding-right: 12px;
+            for row[i] in Hotkeys.rows: Card {
+                height: 46px;
+                HorizontalLayout {
+                    padding-left: 14px;
+                    padding-right: 8px;
+                    spacing: 6px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        Heading { text: row.title; font-size: 13px; }
+                        if row.taken: Note { text: "En uso por otro programa"; color: Theme.dark ? #ff99a4 : #c42b1c; }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Button {
+                            width: 176px;
+                            text: Hotkeys.recording == i ? "Pulsa la combinación…" : row.combo == "" ? "Asignar" : row.combo;
+                            primary: Hotkeys.recording == i;
+                            accessible-label: row.title;
+                            clicked => { keys.focus(); Hotkeys.record(i); }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Button {
+                            width: 34px;
+                            text: "×";
+                            enabled: row.combo != "";
+                            accessible-label: "Quitar atajo: " + row.title;
+                            clicked => { Hotkeys.clear(i); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Note { text: Hotkeys.recording >= 0 ? "Esc para cancelar." : "Los atajos de entrada cambian al momento, sin pedir confirmación."; }
+    // Recoge las teclas mientras se graba, para que no activen otros controles.
+    keys := FocusScope {
+        height: 0px;
+        key-pressed(e) => { return Hotkeys.recording >= 0 ? accept : reject; }
+    }
+}
+
+component Link inherits Text {
+    in property <string> url;
+    color: Theme.accent;
+    font-size: 13px;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { Platform.open-url(root.url); }
+    TouchArea { mouse-cursor: pointer; clicked => { Platform.open-url(root.url); } }
+}
+
+// Botón con la marca de GitHub (Octicons, licencia MIT).
+component GitHubButton inherits Rectangle {
+    in property <string> user;
+    property <string> url: "https://github.com/" + user;
+    width: row.preferred-width;
+    height: 32px;
+    border-radius: 4px;
+    border-width: scope.has-focus ? 2px : 1px;
+    border-color: scope.has-focus ? Theme.text : Theme.control-stroke;
+    background: touch.has-hover ? Theme.card-hover : Theme.card;
+    animate background { duration: Motion.fast; }
+    accessible-role: button;
+    accessible-label: "GitHub: " + root.user;
+    accessible-action-default => { Platform.open-url(root.url); }
+    scope := FocusScope {
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { Platform.open-url(root.url); return accept; }
+            return reject;
+        }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { Platform.open-url(root.url); } }
+    row := HorizontalLayout {
+        padding-left: 11px;
+        padding-right: 12px;
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            Path {
+                width: 16px;
+                height: 16px;
+                viewbox-width: 16;
+                viewbox-height: 16;
+                fill: Theme.text;
+                commands: "M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z";
+            }
+        }
+        Heading { text: root.user; font-size: 13px; }
+    }
+}
+
+component AboutPage inherits VerticalLayout {
+    in property <string> version;
+    padding: 20px;
+    spacing: 8px;
+    alignment: start;
+    PageTitle { text: "Acerca de"; }
+    Rectangle { height: 4px; }
+    Card {
+        VerticalLayout {
+            padding: 16px;
+            spacing: 6px;
+            HorizontalLayout {
+                spacing: 16px;
+                VerticalLayout { alignment: center; Image { source: @image-url("../icono/app.png"); width: 56px; height: 56px; image-rendering: smooth; } }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 2px;
+                    Heading { text: "Control Xiaomi G Pro 27i"; font-size: 16px; font-weight: 600; }
+                    Note { text: "Versión " + root.version; }
+                    Note { text: "Creado por Koge"; }
+                }
+                VerticalLayout { alignment: center; GitHubButton { user: "koge97"; } }
+            }
+            Note { text: "Controla el monitor por el cable de video (DDC/CI). Solo envía los comandos que necesita y comprueba cada cambio; no modifica el firmware."; }
+        }
+    }
+    Card {
+        VerticalLayout {
+            padding: 16px;
+            spacing: 6px;
+            Heading { text: "Licencia"; font-weight: 600; }
+            Note { text: "Interfaz hecha con Slint, en Rust. Este programa usa la licencia GPL 3.0 o posterior."; }
+            HorizontalLayout { alignment: start; Link { text: "slint.dev"; url: "https://slint.dev"; } }
+        }
+    }
+    Note { text: "Programa no oficial, sin relación con Xiaomi. Requiere una tarjeta NVIDIA."; }
+}
+
+component MonitorPage inherits VerticalLayout {
+    callback picked(int);
+    padding: 20px;
+    spacing: 8px;
+
+    HorizontalLayout {
+        padding-bottom: 8px;
+        VerticalLayout {
+            alignment: center;
+            Text {
+                text: "Xiaomi G Pro 27i";
+                color: Theme.text;
+                font-family: "Segoe UI Variable Display";
+                font-size: 26px;
+                font-weight: 600;
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 8px;
+                        height: 8px;
+                        border-radius: 4px;
+                        background: Monitor.connected ? #4caf50 : Monitor.busy ? Theme.text2 : #e05252;
+                    }
+                }
+                Note { text: Monitor.summary; }
+            }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        VerticalLayout {
+            alignment: center;
+            Spinner { visible: Monitor.busy; indeterminate: true; width: 22px; height: 22px; }
+        }
+        Rectangle { width: 12px; }
+        VerticalLayout {
+            alignment: center;
+            Button { text: "Actualizar"; enabled: !Monitor.busy; clicked => { Monitor.refresh(); } }
+        }
+    }
+
+    if Monitor.error != "": Rectangle {
+        background: Theme.dark ? #442726 : #fde7e9;
+        border-radius: 6px;
+        HorizontalLayout {
+            padding: 12px;
+            spacing: 12px;
+            Icon { text: "\u{E783}"; font-size: 16px; color: Theme.dark ? #ff99a4 : #c42b1c; }
+            Text { text: Monitor.error; color: Theme.text; font-size: 13px; wrap: word-wrap; horizontal-stretch: 1; accessible-role: text; }
+        }
+    }
+
+    if Monitor.names.length > 1: ChoiceCard {
+        icon: "\u{E7F4}";
+        title: "Monitor";
+        note: "Hay varios Xiaomi, numerados de izquierda a derecha";
+        MonitorChoices { }
+    }
+    SliderCard { BrightnessRow { } }
+    SliderCard { ContrastRow { } }
+    SliderCard {
+        VerticalLayout {
+            spacing: 16px;
+            ToggleLine {
+                icon: "\u{E7F7}";
+                title: "HDR";
+                note: Monitor.connected && !Monitor.hdr-supported && !Monitor.hdr
+                    ? "No disponible: activa HDR en el menú del monitor" : "HDR de Windows, solo en este monitor";
+                HdrToggle { }
+            }
+            ToggleLine {
+                icon: "\u{E945}";
+                title: "Local dimming automático";
+                note: "Alto al activar HDR; al desactivarlo, el nivel anterior";
+                Toggle {
+                    label: "Local dimming automático";
+                    on: Monitor.auto-dimming;
+                    toggled => { Monitor.set-auto-dimming(!Monitor.auto-dimming); }
+                }
+            }
+        }
+    }
+    ChoiceCard {
+        icon: "\u{F0B2}";
+        title: "Local dimming";
+        note: Monitor.connected && Monitor.dimming < 0 ? "Nivel no reconocido"
+            : "Temporal: el menú del monitor puede mostrar otro nivel";
+        DimmingChoices { }
+    }
+    ChoiceCard {
+        icon: "\u{E7F4}";
+        title: "Entrada";
+        note: "Al cambiarla dejarás de ver este PC en el monitor";
+        InputChoices { picked(code) => { root.picked(code); } }
+    }
+}
+
+export component App inherits Window {
+    property <int> pending-input;
+    property <int> page;
+    in property <string> version;
+    in property <bool> mica; // Windows dibuja el fondo
+
+    title: "Control Xiaomi G Pro 27i";
+    background: root.mica ? transparent : Theme.window;
+    default-font-family: "Segoe UI Variable Text";
+    default-font-size: 14px;
+    // Tamaño fijo: el de la página Monitor, que es la más alta.
+    width: 690px;
+    height: monitor.preferred-height;
+
+    // Marca de la página actual: se desliza de una opción a otra.
+    Rectangle {
+        x: 8px;
+        y: 20px + root.page * 40px + 10px;
+        width: 3px;
+        height: 16px;
+        border-radius: 1.5px;
+        background: Theme.accent;
+        animate y { duration: Motion.slow; easing: cubic-bezier(0.1, 0.9, 0.2, 1); }
+    }
+    HorizontalLayout {
+        VerticalLayout {
+            width: 190px;
+            padding: 8px;
+            padding-top: 20px;
+            spacing: 4px;
+            alignment: start;
+            for item[i] in [
+                { icon: "\u{E7F4}", text: "Monitor" },
+                { icon: "\u{E90D}", text: "Panel rápido" },
+                { icon: "\u{E765}", text: "Atajos" },
+                { icon: "\u{E946}", text: "Acerca de" },
+            ]: NavItem {
+                icon: item.icon;
+                text: item.text;
+                selected: root.page == i;
+                clicked => { root.page = i; }
+            }
+        }
+        Rectangle {
+            clip: true;
+            PageHost {
+                active: root.page == 0;
+                monitor := MonitorPage { picked(code) => { root.pending-input = code; } }
+            }
+            PageHost { active: root.page == 1; PanelPage { } }
+            PageHost { active: root.page == 2; HotkeysPage { } }
+            PageHost { active: root.page == 3; AboutPage { version: root.version; } }
+        }
+    }
+
+    if root.pending-input != 0: InputDialog { input <=> root.pending-input; }
+}
+
+// Panel de la bandeja, como los flyouts de Windows 11. El fondo acrílico lo pone Windows.
+component LevelRow inherits VerticalLayout {
+    in property <string> name;
+    in property <bool> available: true;
+    in-out property <float> value;
+    callback commit(int);
+    spacing: 8px;
+    Heading { text: root.name; font-size: 13px; }
+    SliderRow {
+        icon: "\u{E706}";
+        title: "Brillo: " + root.name;
+        show-title: false;
+        enabled: root.available;
+        value <=> root.value;
+        commit(v) => { root.commit(v); }
+    }
+}
+
+export component Flyout inherits Window {
+    in property <bool> dark;
+    property <int> pending-input;
+    callback open-window;
+    callback dismiss;
+    changed dark => { Palette.color-scheme = root.dark ? ColorScheme.dark : ColorScheme.light; }
+    public function reset() {
+        root.pending-input = 0;
+        keys.focus();
+    }
+
+    title: "Control rápido Xiaomi G Pro 27i";
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    default-font-family: "Segoe UI Variable Text";
+    default-font-size: 14px;
+    width: 360px;
+    height: body.preferred-height;
+
+    // Tinte sobre el acrílico: mantiene el texto legible con cualquier fondo.
+    Rectangle { background: root.dark ? #202020c0 : #f3f3f3c0; }
+    keys := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.Escape) { root.dismiss(); return accept; }
+            return reject;
+        }
+        body := VerticalLayout {
+            if Monitor.layout == 1: VerticalLayout {
+                padding: 20px;
+                padding-top: 16px;
+                spacing: 16px;
+                if Monitor.levels.length > 1: LevelRow {
+                    name: "Todos";
+                    value <=> Monitor.all-level;
+                    commit(v) => { Monitor.set-all(v); }
+                }
+                for level[i] in Monitor.levels: LevelRow {
+                    name: Monitor.levels.length > 1 ? Monitor.names[i] : "Xiaomi G Pro 27i";
+                    available: level >= 0;
+                    value: max(level, 0);
+                    commit(v) => { Monitor.set-level(i, v); }
+                }
+                if Monitor.levels.length == 0: Heading { text: "Xiaomi G Pro 27i"; font-weight: 600; }
+                VerticalLayout {
+                    spacing: 8px;
+                    Heading { text: Monitor.levels.length > 1 ? "Local dimming (todos)" : "Local dimming"; font-size: 13px; }
+                    DimmingChoices {
+                        level: Monitor.all-dimming;
+                        picked(i) => { Monitor.choose-all-dimming(i); }
+                    }
+                }
+            }
+            if Monitor.layout == 0: VerticalLayout {
+                padding: 20px;
+                padding-top: 16px;
+                spacing: 14px;
+                vertical-stretch: 1;
+                Heading { text: "Xiaomi G Pro 27i"; font-weight: 600; }
+                if Monitor.names.length > 1: MonitorChoices { }
+                BrightnessRow { show-title: false; }
+                ContrastRow { show-title: false; }
+                HorizontalLayout {
+                    Heading { text: "HDR"; font-size: 13px; horizontal-stretch: 1; }
+                    HdrToggle { }
+                }
+                VerticalLayout {
+                    spacing: 8px;
+                    Heading { text: "Local dimming"; font-size: 13px; }
+                    DimmingChoices { }
+                }
+                VerticalLayout {
+                    spacing: 8px;
+                    Heading { text: "Entrada"; font-size: 13px; }
+                    InputChoices { short: true; picked(code) => { root.pending-input = code; } }
+                }
+            }
+            Rectangle {
+                height: 48px;
+                background: root.dark ? #00000030 : #00000008;
+                Rectangle { y: 0; height: 1px; background: root.dark ? #00000040 : #00000014; }
+                HorizontalLayout {
+                    padding-left: 20px;
+                    padding-right: 8px;
+                    spacing: 8px;
+                    Note {
+                        text: Monitor.error != "" ? Monitor.error : Monitor.summary;
+                        color: Monitor.error == "" ? Theme.text2 : root.dark ? #ff99a4 : #c42b1c;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                        overflow: elide;
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 36px;
+                            height: 32px;
+                            border-radius: 4px;
+                            background: gear.pressed ? (root.dark ? #ffffff0b : #00000006) : gear.has-hover ? (root.dark ? #ffffff14 : #0000000c) : transparent;
+                            accessible-role: button;
+                            accessible-label: "Abrir ventana";
+                            accessible-action-default => { root.open-window(); }
+                            gear := TouchArea { clicked => { root.open-window(); } }
+                            Icon { text: "\u{E8A7}"; font-size: 16px; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if root.pending-input != 0: InputDialog { inset: 20px; input <=> root.pending-input; }
+}
+
+export component Tray inherits SystemTrayIcon {
+    in property <image> glyph;
+    in property <string> tip: "Xiaomi G Pro 27i";
+    in-out property <bool> autostart;
+    callback pressed;
+    callback open-window;
+    callback toggle-autostart;
+    callback quit;
+    icon: root.glyph;
+    tooltip: root.tip;
+    clicked => { root.pressed(); }
+    Menu {
+        MenuItem { title: "Abrir ventana"; activated => { root.open-window(); } }
+        MenuItem {
+            title: "Iniciar con Windows";
+            checkable: true;
+            checked: root.autostart;
+            activated => { root.toggle-autostart(); }
+        }
+        MenuSeparator { }
+        MenuItem { title: "Salir"; activated => { root.quit(); } }
+    }
+}

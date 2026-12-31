@@ -1,0 +1,25 @@
+[package]
+name = "control-xiaomi"
+version = "0.5.1"
+authors = ["Koge"]
+repository = "https://github.com/koge97/Xiaomi-G-Pro-27i-Controller"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "Control del monitor Xiaomi G Pro 27i por DDC/CI"
+
+[dependencies]
+slint = { version = "1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-femtovg", "accessibility", "system-tray", "raw-window-handle-06"] }
+raw-window-handle = "0.6"
+
+[build-dependencies]
+slint-build = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "unwind"
+strip = true
+
+[profile.dev]
+debug = 0
