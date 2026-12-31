@@ -13,11 +13,13 @@ private typealias Capture = @convention(c) (CGRect, CFArray, UInt32) -> Unmanage
 }()
 
 @MainActor
-private func shoot(_ window: NSWindow, _ name: String) async {
+private func shoot(_ window: NSWindow, _ name: String, wait: Double = 1) async {
+    if wait > 0 {
     backdrop.setFrame(window.frame.insetBy(dx: -40, dy: -40), display: true)
     backdrop.level = window.level
     backdrop.order(.below, relativeTo: window.windowNumber)
-    try? await Task.sleep(for: .seconds(1))
+    try? await Task.sleep(for: .seconds(wait))
+    }
     guard let dir = ProcessInfo.processInfo.environment["XC_SHOTS"], let f = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImageFromArray") else { return }
     // Front to back, by window number.
     var ids = [window, backdrop].map { UnsafeRawPointer(bitPattern: UInt($0.windowNumber)) }
@@ -76,7 +78,22 @@ func takeShots() {
             print("panel", MenuBar.shared.panel.isVisible, MenuBar.shared.panel.frame)
             await shoot(MenuBar.shared.panel, "panel" + end)
             MenuBar.shared.toggle()
+            try? await Task.sleep(for: .seconds(0.5))
             print("panel closed", !MenuBar.shared.panel.isVisible)
+            let start = Date()
+            MenuBar.shared.toggle()
+            for i in 0..<6 where !dark {
+                try? await Task.sleep(for: .seconds(0.03))
+                print("frame", i, Date().timeIntervalSince(start), MenuBar.shared.panel.alphaValue)
+                await shoot(MenuBar.shared.panel, "frame\(i)", wait: 0)
+            }
+            // Closed and opened again before it finishes: it must stay.
+            MenuBar.shared.toggle(); try? await Task.sleep(for: .seconds(0.06)); MenuBar.shared.toggle()
+            try? await Task.sleep(for: .seconds(0.6))
+            print("reopened", MenuBar.shared.panel.isVisible, MenuBar.shared.panel.alphaValue)
+            MenuBar.shared.hide()
+            try? await Task.sleep(for: .seconds(0.4))
+            print("closed again", !MenuBar.shared.panel.isVisible)
             await idle()
         }
         NSApp.terminate(nil)

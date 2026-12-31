@@ -113,7 +113,9 @@ struct Panel: View {
         }
         .padding(12)
         .glassEffect(.regular.tint(Color(nsColor: .windowBackgroundColor).opacity(0.55)), in: .rect(cornerRadius: 30))
-        .padding(12) // room for the shadow
+        .scaleEffect(engine.panelOpen || still ? 1 : 0.86, anchor: engine.panelAnchor)
+        .animation(engine.panelOpen ? .spring(duration: 0.34, bounce: 0.28) : .easeIn(duration: 0.16), value: engine.panelOpen)
+        .padding(12) // room for the shadow and the bounce
         .frame(width: 364)
         .fixedSize(horizontal: false, vertical: true)
         // Never dimmed: it is only on screen while in use.
@@ -137,6 +139,9 @@ private func menuIcon(on: Bool) -> NSImage {
     return image
 }
 
+/// "Reduce motion" in System Settings: it only fades.
+@MainActor private var still: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
 private final class FloatingPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override func cancelOperation(_: Any?) { MenuBar.shared.hide() }
@@ -147,6 +152,8 @@ final class MenuBar: NSObject {
     static let shared = MenuBar()
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private var clicks: Any?
+    /// What was last asked for; `panelOpen`, which the view follows, comes a moment later.
+    private var open = false
     private(set) lazy var panel: NSPanel = {
         let p = FloatingPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
         let host = NSHostingController(rootView: Panel().environmentObject(Engine.shared))
@@ -157,7 +164,7 @@ final class MenuBar: NSObject {
         p.hasShadow = false // the glass has its own
         p.level = .popUpMenu
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
-        p.animationBehavior = .utilityWindow
+        p.animationBehavior = .none // ours
         return p
     }()
 
@@ -170,18 +177,32 @@ final class MenuBar: NSObject {
 
     func update() { item.button?.image = menuIcon(on: (Engine.shared.now?.level ?? 0) > 0) }
 
-    @objc func toggle() { panel.isVisible ? hide() : show() }
+    @objc func toggle() { open ? hide() : show() }
+
+    private func fade(to alpha: CGFloat, _ time: TimeInterval, then: @escaping @MainActor () -> Void = {}) {
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = time
+            panel.animator().alphaValue = alpha
+        }, completionHandler: { MainActor.assumeIsolated(then) })
+    }
 
     func show() {
         guard let button = item.button, let bar = button.window else { return }
+        open = true
         Engine.shared.refresh()
         panel.contentViewController?.view.layoutSubtreeIfNeeded()
         let size = panel.contentViewController?.view.fittingSize ?? .zero
         let icon = bar.convertToScreen(button.convert(button.bounds, to: nil)), screen = (bar.screen ?? NSScreen.main)?.visibleFrame ?? .zero
         let x = min(max(icon.midX - size.width / 2, screen.minX), screen.maxX - size.width)
         panel.setFrame(NSRect(x: x, y: min(icon.minY, screen.maxY) - size.height + 6, width: size.width, height: size.height), display: true)
+        Engine.shared.panelAnchor = UnitPoint(x: (icon.midX - x) / max(size.width, 1), y: 0)
+        if !panel.isVisible { panel.alphaValue = 0 }
         panel.makeKeyAndOrderFront(nil)
+        fade(to: 1, 0.14)
+        // On the next turn, so that the closed state is drawn first.
+        DispatchQueue.main.async { Engine.shared.panelOpen = self.open }
         button.highlight(true)
+        if let clicks { NSEvent.removeMonitor(clicks) }
         // Clicks in other programs; ours arrive as the panel losing the focus.
         clicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { _ in MainActor.assumeIsolated { self.hide() } }
     }
@@ -189,7 +210,11 @@ final class MenuBar: NSObject {
     func hide() {
         if let clicks { NSEvent.removeMonitor(clicks) }
         clicks = nil
-        panel.orderOut(nil)
+        guard open else { return }
+        open = false
+        Engine.shared.panelOpen = false
+        // Unless it was opened again in the meantime.
+        fade(to: 0, 0.16) { if !self.open { self.panel.orderOut(nil) } }
         item.button?.highlight(false)
     }
 }

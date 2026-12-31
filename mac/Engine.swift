@@ -55,6 +55,9 @@ final class Engine: ObservableObject {
     @Published var language = Int(xc_language())
     // What the window remembers. (@State needs the whole of Xcode since macOS 27's SDK.)
     @Published var page = Page.image
+    @Published var panelOpen = false
+    /// Where the icon is over the panel: it grows from there.
+    @Published var panelAnchor = UnitPoint.top
     @Published var loginProblem: String?
     @Published var copied = false
 
