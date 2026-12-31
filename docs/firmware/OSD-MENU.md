@@ -1,6 +1,6 @@
 # Reconstructed OSD menu (firmware 1.0.07)
 
-Option names are translated; the wording in the monitor's English menu may differ.
+Option names are translated; for the monitor's own English wording, see the pictures in [OSD-SCREENS.md](OSD-SCREENS.md).
 
 - Picture mode: mode (Standard, Power saving, Movie, Low blue light), brightness, contrast, temperature (Standard/Warm/Cool/Custom), hue, saturation, gamma (1.8 2.0 2.2 2.4 2.6), response (Fastest/Faster/Fast/Standard), sharpness, dark scene enhancement, DCR, colour space (sRGB/DCI-P3/Adobe RGB/Native), restore.
 - Game mode: enable, mode (FPS/RPG/MOBA) and the same settings.
