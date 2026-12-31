@@ -66,6 +66,10 @@ func takeShots() {
                 try? await Task.sleep(for: .seconds(0.4))
                 await shoot(WindowKeeper.shared.window, "\(page)" + end)
             }
+            let w = WindowKeeper.shared.window, before = w.frame
+            w.performZoom(nil)
+            try? await Task.sleep(for: .seconds(0.5))
+            print("zoom button", w.standardWindowButton(.zoomButton)?.isEnabled ?? false, "resizable", w.styleMask.contains(.resizable), "same size", w.frame == before)
             WindowKeeper.shared.window.close()
             MenuBar.shared.toggle()
             await idle()

@@ -88,7 +88,7 @@ struct MainWindow: View {
                 }
         }
         .navigationSplitViewStyle(.balanced)
-        .frame(minWidth: 760, maxWidth: 760, minHeight: 480, idealHeight: 580)
+        .frame(width: 760, height: 580)
     }
 
     private func row(_ page: Page) -> some View {
@@ -292,12 +292,14 @@ final class WindowKeeper: NSObject, NSWindowDelegate {
         let host = NSHostingController(rootView: MainWindow().environmentObject(Engine.shared))
         host.sceneBridgingOptions = [.title, .toolbars]
         let w = NSWindow(contentViewController: host)
-        w.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+        w.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
         w.toolbarStyle = .unified
         w.title = Engine.shared.page.title
         w.setContentSize(NSSize(width: 760, height: 580))
         w.isReleasedWhenClosed = false
         w.delegate = self
+        w.collectionBehavior = [.fullScreenNone]
+        w.standardWindowButton(.zoomButton)?.isEnabled = false
         w.center()
         return w
     }()
