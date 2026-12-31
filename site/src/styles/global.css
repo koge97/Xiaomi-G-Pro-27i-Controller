@@ -117,7 +117,8 @@ th, td { text-align: left; vertical-align: top; padding: .9rem 1rem .9rem 0; bor
 [data-os=win] .f-win, [data-os=mac] .f-mac, [data-os=linux] .f-linux { order: -1; } [data-os=win] .f-win em, [data-os=mac] .f-mac em, [data-os=linux] .f-linux em { display: inline-block; }
 [data-os=mac] .f-win, [data-os=linux] .f-win { border-top: 1px solid var(--line); }
 .dl h3 { margin-top: 3rem; } .first { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6rem clamp(24px, 4vw, 56px); margin-top: 1.1rem; }
-footer { border-top: 1px solid var(--line); padding-block: 2.6rem; } footer .wrap { display: grid; grid-template-columns: 1fr auto; gap: 1.2rem 2rem; } footer .links { margin: 0; } .legal { grid-column: 1 / -1; max-width: 80ch; font-size: .92rem; color: var(--mute); }
+footer { border-top: 1px solid var(--line); } footer .wrap { display: flex; align-items: flex-end; gap: clamp(18px, 3.5vw, 48px); }
+.koge { flex: none; width: clamp(104px, 15vw, 180px); padding-top: 1.6rem; } .foot-text { padding-block: 2.6rem; align-self: center; } footer .links { margin: .7rem 0 1.1rem; } .legal { max-width: 74ch; font-size: .92rem; color: var(--mute); }
 
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
@@ -137,6 +138,6 @@ footer { border-top: 1px solid var(--line); padding-block: 2.6rem; } footer .wra
   .tabs { width: 100%; } .tabs label { flex: 1; } .tabs span { padding-inline: .4rem; text-align: center; }
   .glass { aspect-ratio: 4 / 5; } .desk.win img { object-position: 31% 0; } .desk.mac img { object-position: 12% 0; } .desk.gnome img { object-position: 10% 0; } .foot { width: 60%; }
   .files a { grid-template-columns: 1fr auto; gap: .2rem 1rem; } .d { grid-column: 1; } .s { grid-column: 2; grid-row: 1; } .files svg { grid-column: 2; grid-row: 2; justify-self: end; } .n em { margin-left: .5rem; }
-  footer .wrap { grid-template-columns: 1fr; } table { font-size: .95rem; }
+  table { font-size: .95rem; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, ::before, ::after { animation: none !important; transition: none !important; } .was { opacity: 0; } }

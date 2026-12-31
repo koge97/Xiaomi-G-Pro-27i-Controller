@@ -182,9 +182,12 @@ const files = [['setup', 'win'], ['mac', 'mac'], ['deb', 'linux'], ['portable', 
     </main>
     <footer>
       <div class="wrap">
-        <p>{t.foot.by} <a href="https://github.com/koge97">Koge</a></p>
-        <p class="links"><a href={REPO}>{t.foot.code}</a><a href={`${REPO}/issues`}>{t.foot.issue}</a></p>
-        <p class="legal">{t.foot.legal}</p>
+        <Image class="koge" src={img('koge')} alt="" widths={[180, 360]} sizes="180px" format="webp" quality={90} />
+        <div class="foot-text">
+          <p>{t.foot.by} <a href="https://github.com/koge97">Koge</a></p>
+          <p class="links"><a href={REPO}>{t.foot.code}</a><a href={`${REPO}/issues`}>{t.foot.issue}</a></p>
+          <p class="legal">{t.foot.legal}</p>
+        </div>
       </div>
     </footer>
     <script>
