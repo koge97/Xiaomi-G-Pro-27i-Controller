@@ -16,8 +16,8 @@ jobs:
           rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal
           rustup default stable-x86_64-pc-windows-gnu
           # The project looks for dlltool and windres here.
-          New-Item -ItemType Directory -Force C:/Tools/w64devkit | Out-Null
-          New-Item -ItemType Junction -Path C:/Tools/w64devkit/bin -Target C:/mingw64/bin | Out-Null
+          New-Item -ItemType Directory -Force C:/Tools | Out-Null
+          New-Item -ItemType Junction -Path C:/Tools/w64devkit -Target C:/mingw64 | Out-Null
       - run: cargo test --locked
       - run: cargo build --release --locked
   linux:
