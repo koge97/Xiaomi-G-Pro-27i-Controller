@@ -142,3 +142,12 @@ footer { border-top: 1px solid var(--line); } footer .wrap { display: flex; alig
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, ::before, ::after { animation: none !important; transition: none !important; } .was { opacity: 0; } }
 .compat h2 { margin-bottom: 2rem; }
+/* on a phone the character stands on a line, with the credit beside it and the small print below */
+@media (max-width: 680px) {
+  footer .wrap { display: grid; grid-template-columns: auto 1fr; gap: 0 clamp(14px, 5vw, 22px); padding-top: 1.8rem; }
+  .foot-text { display: contents; }
+  .koge { grid-row: 1 / span 2; width: clamp(88px, 29vw, 116px); padding-top: 0; display: block; }
+  .foot-text > p:first-child { align-self: end; }
+  footer .links { display: grid; justify-items: start; gap: .5rem; margin: .7rem 0 1.2rem; }
+  .legal { grid-column: 1 / -1; padding-block: 1.2rem 2rem; border-top: 1px solid var(--line); }
+}
