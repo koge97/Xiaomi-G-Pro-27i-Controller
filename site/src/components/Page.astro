@@ -5,6 +5,7 @@ import { Image, getImage } from 'astro:assets';
 import { text, type Lang } from '../text';
 import { release as r, REPO } from '../release';
 import Rear from './Rear.astro';
+import Flag from './Flag.astro';
 import Mini from './Mini.astro';
 const { lang } = Astro.props as { lang: Lang };
 const t = text[lang];
@@ -13,9 +14,11 @@ const img = (n: string) => (all[`../img/${n}.png`] ?? all[`../img/${n}-${lang}.p
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const other = lang === 'en' ? base + 'es/' : base;
 const abs = (p: string) => new URL(p, Astro.site).href;
-const og = await getImage({ src: img('win-window'), format: 'jpg', width: 1060 });
+const og = await getImage({ src: img('d-win'), format: 'jpg', width: 1200 });
 const get = [['win', r.setup.url], ['mac', r.mac.url], ['linux', r.deb.url], ['any', '#download']] as const;
-const systems = [['win', 'c-win', 'c-win-panel'], ['mac', 'c-mac', 'c-mac-panel'], ['gnome', 'c-gnome', 'c-gnome-panel']] as const;
+const systems = ['win', 'mac', 'gnome'] as const;
+const to = lang === 'en' ? 'es' : 'en';
+const links = [['#app', t.nav.app], ['#firmware', t.nav.firmware], ['#download', t.nav.download], [REPO, 'GitHub']];
 const files = [['setup', 'win'], ['mac', 'mac'], ['deb', 'linux'], ['portable', ''], ['cli', '']] as const;
 ---
 <!doctype html>
@@ -49,11 +52,15 @@ const files = [['setup', 'win'], ['mac', 'mac'], ['deb', 'linux'], ['portable', 
     <a class="skip" href="#app">{t.skip}</a>
     <nav class="bar"><div class="wrap">
       <a class="brand" href={lang === 'en' ? base : base + 'es/'}><img src={base + 'icon.png'} width="30" height="30" alt="" />G Pro 27i Controller</a>
-      <a class="opt" href="#app">{t.nav.app}</a>
-      <a class="opt" href="#firmware">{t.nav.firmware}</a>
-      <a class="opt" href="#download">{t.nav.download}</a>
-      <a class="opt" href={REPO}>GitHub</a>
-      <a href={other} hreflang={lang === 'en' ? 'es' : 'en'} lang={lang === 'en' ? 'es' : 'en'} aria-label={t.nav.otherLabel}>{t.nav.other}</a>
+      {links.map(([h, x]) => <a class="opt" href={h}>{x}</a>)}
+      <a class="opt lang" href={other} hreflang={to} lang={to} aria-label={t.nav.otherLabel} title={t.nav.other}><Flag to={to} /></a>
+      <details class="menu">
+        <summary aria-label={t.nav.menu}><svg viewBox="0 0 24 24" aria-hidden="true"><path class="l1" d="M4 7h16" /><path class="l2" d="M4 12h16" /><path class="l3" d="M4 17h16" /></svg></summary>
+        <div class="sheet">
+          {links.map(([h, x]) => <a href={h}>{x}</a>)}
+          <a href={other} hreflang={to} lang={to}><Flag to={to} />{t.nav.other}</a>
+        </div>
+      </details>
     </div></nav>
     <header class="hero"><div class="wrap">
       <div class="say">
@@ -73,23 +80,18 @@ const files = [['setup', 'win'], ['mac', 'mac'], ['deb', 'linux'], ['portable', 
         <p class="lead">{t.app.p}</p>
         <fieldset class="tabs">
           <legend class="sr">{t.hero.pick}</legend>
-          {systems.map(([k], i) => <label><input type="radio" name="os" id={`os-${k}`} value={k} checked={i === 0} /><span>{t.app[k].name}</span></label>)}
+          {systems.map((k, i) => <label><input type="radio" name="os" id={`os-${k}`} value={k} checked={i === 0} /><span>{t.app[k].name}</span></label>)}
         </fieldset>
         <div class="front">
           <div class="glass">
-            {systems.map(([k, a, b]) => (
-              <div class={`desk ${k}`}>
-                <Image class="a" src={img(a)} alt={t.app[k].alt[0]} format="webp" quality={88} loading="eager" />
-                <Image class="b" src={img(b)} alt={t.app[k].alt[1]} format="webp" quality={88} loading="eager" />
-              </div>
-            ))}
+            {systems.map((k) => <div class={`desk ${k}`}><Image src={img(`d-${k}`)} alt={t.app[k].alt.join('. ')} widths={[800, 1600]} sizes="(max-width: 680px) 180vw, 1100px" format="webp" quality={86} loading="eager" /></div>)}
           </div>
           <svg class="foot" viewBox="0 0 400 120" aria-hidden="true">
             <defs><linearGradient id="neck" x1="0" x2="1"><stop offset="0" stop-color="#0e1115" /><stop offset=".4" stop-color="#39404a" /><stop offset="1" stop-color="#13171c" /></linearGradient></defs>
             <path d="M172 0h56v84h-56z" fill="url(#neck)" /><path d="M180 78h40l172 27-8 13-184-20-184 20-8-13z" fill="#20252c" /><path d="M180 78h40l172 27-3 4-189-24-189 24-3-4z" fill="#434d5a" />
           </svg>
         </div>
-        {systems.map(([k]) => (
+        {systems.map((k) => (
           <article class={`about ${k}`}>
             <div><h3>{t.app[k].h3}</h3><p class="tag">{t.app[k].tag}</p></div>
             <p>{t.app[k].p}</p>
@@ -183,6 +185,10 @@ const files = [['setup', 'win'], ['mac', 'mac'], ['deb', 'linux'], ['portable', 
       const os = document.documentElement.dataset.os;
       const tab = document.getElementById(os === 'linux' ? 'os-gnome' : `os-${os}`) as HTMLInputElement | null;
       if (tab) tab.checked = true;
+      // the phone menu closes on its own
+      const menu = document.querySelector<HTMLDetailsElement>('.menu')!;
+      document.addEventListener('click', (e) => { const x = e.target as Element; if (!menu.contains(x) || x.closest('.sheet a')) menu.open = false; });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary')!.focus(); } });
       // the terminal types its lines when it comes into view
       const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('on'); io.unobserve(e.target); } }), { threshold: 0.4 });
       document.querySelectorAll('.term').forEach((e) => io.observe(e));

@@ -1,0 +1,10 @@
+---
+// The flag of the language the link leads to
+const { to } = Astro.props as { to: 'es' | 'en' };
+---
+{to === 'es' ? (
+  <svg class="flag" viewBox="0 0 30 20" aria-hidden="true"><path d="M0 0h30v20H0z" fill="#c60b1e" /><path d="M0 5h30v10H0z" fill="#ffc400" /><path d="M7 7.6h4v3.6a2 2 0 0 1-4 0z" fill="#ad1519" /><path d="M7.4 6.2h3.2v1H7.4z" fill="#ad1519" /></svg>
+) : (
+  <svg class="flag" viewBox="0 0 30 20" aria-hidden="true"><path d="M0 0h30v20H0z" fill="#fff" />{[0, 1, 2, 3, 4, 5, 6].map((i) => <path d={`M0 ${(i * 40 / 13).toFixed(2)}h30v1.54H0z`} fill="#b22234" />)}<path d="M0 0h13v10.77H0z" fill="#3c3b6e" />
+  {[0, 1, 2, 3].map((y) => [0, 1, 2, 3, 4].map((x) => <circle cx={1.7 + x * 2.4} cy={1.7 + y * 2.45} r=".55" fill="#fff" />))}</svg>
+)}

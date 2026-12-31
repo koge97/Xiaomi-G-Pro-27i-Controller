@@ -3,7 +3,7 @@ const en = {
   title: 'Xiaomi G Pro 27i Controller: local dimming from your PC or Mac',
   desc: 'Free app for the Xiaomi G Pro 27i: local dimming, brightness, contrast, HDR and input from Windows, macOS and GNOME.',
   skip: 'Skip to content',
-  nav: { app: 'The app', firmware: 'Firmware', download: 'Download', other: 'Español', otherLabel: 'Ver esta página en español' },
+  nav: { app: 'The app', firmware: 'Firmware', download: 'Download', other: 'Español', menu: 'Menu', otherLabel: 'Ver esta página en español' },
   hero: {
     h1: ['Local dimming,', 'without reaching', 'behind the monitor.'],
     p: 'A small free app for the Xiaomi G Pro 27i. It puts local dimming, brightness, contrast, HDR and input next to your clock.',
@@ -83,13 +83,13 @@ const en = {
     w: [['Windows', 'The program is not signed, so SmartScreen may stop it. Choose “More info”, then “Run anyway”.'], ['macOS', 'Open it once. Then go to System Settings, Privacy & Security, and choose “Open Anyway”.']],
     sums: 'Check your download with SHA‑256', notes: 'Release notes',
   },
-  foot: { by: 'Made by', code: 'Source code', issue: 'Report a problem', legal: 'Unofficial project, not affiliated with Xiaomi. There is no warranty: use it at your own risk. Trademarks belong to their owners.' },
+  foot: { by: 'Made by', code: 'Source code', issue: 'Report a problem', legal: 'Unofficial project, not affiliated with Xiaomi. There is no warranty: use it at your own risk. Trademarks and wallpapers belong to Microsoft, Apple, Canonical and Xiaomi.' },
 };
 const es: typeof en = {
   title: 'Xiaomi G Pro 27i Controller: local dimming desde tu PC o Mac',
   desc: 'App gratuita para el Xiaomi G Pro 27i: local dimming, brillo, contraste, HDR y entrada desde Windows, macOS y GNOME.',
   skip: 'Saltar al contenido',
-  nav: { app: 'La app', firmware: 'Firmware', download: 'Descargar', other: 'English', otherLabel: 'View this page in English' },
+  nav: { app: 'La app', firmware: 'Firmware', download: 'Descargar', other: 'English', menu: 'Menú', otherLabel: 'View this page in English' },
   hero: {
     h1: ['Local dimming,', 'sin buscar el botón', 'detrás del monitor.'],
     p: 'Una app pequeña y gratuita para el Xiaomi G Pro 27i. Pone el local dimming, el brillo, el contraste, el HDR y la entrada junto a tu reloj.',
@@ -169,6 +169,6 @@ const es: typeof en = {
     w: [['Windows', 'El programa no está firmado, así que SmartScreen puede detenerlo. Elige «Más información» y luego «Ejecutar de todas formas».'], ['macOS', 'Ábrela una vez. Después ve a Ajustes del Sistema, Privacidad y seguridad, y elige «Abrir igualmente».']],
     sums: 'Verifica tu descarga con SHA‑256', notes: 'Notas de la versión',
   },
-  foot: { by: 'Hecho por', code: 'Código fuente', issue: 'Informar un problema', legal: 'Proyecto no oficial, sin relación con Xiaomi. No tiene garantía: úsalo bajo tu responsabilidad. Las marcas pertenecen a sus dueños.' },
+  foot: { by: 'Hecho por', code: 'Código fuente', issue: 'Informar un problema', legal: 'Proyecto no oficial, sin relación con Xiaomi. No tiene garantía: úsalo bajo tu responsabilidad. Las marcas y los fondos de pantalla pertenecen a Microsoft, Apple, Canonical y Xiaomi.' },
 };
 export const text = { en, es };

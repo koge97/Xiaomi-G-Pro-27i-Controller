@@ -63,6 +63,11 @@ pub fn attach_console() {
 }
 
 pub fn ports() -> Res<Vec<Port>> {
+    #[cfg(feature = "demo")]
+    if let Some(n) = std::env::var("CONTROL_XIAOMI_DEMO").ok().and_then(|n| n.parse().ok()) {
+        let link = || Box::new(crate::monitor::tests::Sim::new());
+        return Ok((1..=n).map(|key| Port { key, product: 0x27B2, gpu: "Demo", place: [0; 3], link: link() }).collect());
+    }
     gpu::find(&display::screens())
 }
 

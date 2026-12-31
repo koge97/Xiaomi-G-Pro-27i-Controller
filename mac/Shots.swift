@@ -57,6 +57,7 @@ func takeShots() {
         return
     }
     if env["XC_MULTI"] != nil { return several(started: Date()) }
+    if env["XC_DESK"] != nil { return desk() }
     guard env["XC_SHOTS"] != nil else { return }
     Task { @MainActor in
         await idle()
@@ -111,6 +112,29 @@ func takeShots() {
             MenuBar.shared.hide(); try? await Task.sleep(for: .seconds(0.4))
             await idle()
         }
+        NSApp.terminate(nil)
+    }
+}
+
+/// The window and the panel, still for a few seconds, for a picture of the whole desktop taken from outside.
+@MainActor
+private func desk() {
+    let e = Engine.shared
+    Task { @MainActor in
+        await idle(); e.ask(.level, 3); await idle()
+        NSApp.appearance = NSAppearance(named: .darkAqua)
+        e.showWindow(); e.page = .dimming; await idle()
+        let w = WindowKeeper.shared.window, p = MenuBar.shared.panel
+        MenuBar.shared.toggle(); try? await Task.sleep(for: .seconds(0.7))
+        // On the monitor itself, under the icon that its menu bar shows too.
+        if let v = NSScreen.screens.first(where: { $0.localizedName == "Mi Monitor" })?.frame, let here = p.screen?.frame, here != v {
+            let x = (Double(ProcessInfo.processInfo.environment["XC_DESK"]!) ?? 0) + v.minX
+            p.setFrameOrigin(NSPoint(x: x - p.frame.width / 2, y: v.maxY - 30 - p.frame.height))
+        }
+        w.setFrameOrigin(NSPoint(x: p.frame.minX - 70 - w.frame.width, y: p.frame.maxY - 90 - w.frame.height))
+        w.orderFrontRegardless(); try? await Task.sleep(for: .seconds(0.8))
+        print("ready", p.isVisible, p.frame, w.frame, p.screen?.frame ?? .zero, p.screen?.localizedName ?? "-")
+        try? await Task.sleep(for: .seconds(4))
         NSApp.terminate(nil)
     }
 }
