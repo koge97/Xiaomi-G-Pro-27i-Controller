@@ -81,6 +81,9 @@ struct MainWindow: View {
             .toolbar(removing: .sidebarToggle)
         } detail: {
             detail.navigationTitle(engine.page.title)
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollEdgeEffectStyle(.soft, for: .top)
+                .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
                         Button { engine.refresh() } label: { Label(tr("Refresh", "Actualizar"), systemImage: "arrow.clockwise") }.disabled(engine.busy)
@@ -263,25 +266,29 @@ struct AboutPage: View {
     private let project = "https://github.com/koge97/Xiaomi-G-Pro-27i-Controller"
 
     var body: some View {
-        VStack(spacing: 8) {
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 128, height: 128)
-            Text("Xiaomi G Pro 27i Controller").font(.title.bold())
-            Text(tr("Version", "Versión") + " " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")).foregroundStyle(.secondary)
-            Text(tr("Created by Koge", "Creado por Koge")).padding(.top, 4)
-            GlassEffectContainer {
-                HStack(spacing: 10) {
-                    Link("GitHub", destination: URL(string: "https://github.com/koge97")!)
-                    Link(tr("Project", "Proyecto"), destination: URL(string: project)!)
-                    Link(tr("Licenses", "Licencias"), destination: URL(string: project + "/tree/main/licenses")!)
-                    Button(engine.copied ? tr("Copied", "Copiado") : tr("Copy Diagnostics", "Copiar diagnóstico")) { engine.copyDiagnostics() }
+        // Scrolls like the other pages, so that the title bar looks the same.
+        ScrollView {
+            VStack(spacing: 8) {
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 128, height: 128)
+                Text("Xiaomi G Pro 27i Controller").font(.title.bold())
+                Text(tr("Version", "Versión") + " " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")).foregroundStyle(.secondary)
+                Text(tr("Created by Koge", "Creado por Koge")).padding(.top, 4)
+                GlassEffectContainer {
+                    HStack(spacing: 10) {
+                        Link("GitHub", destination: URL(string: "https://github.com/koge97")!)
+                        Link(tr("Project", "Proyecto"), destination: URL(string: project)!)
+                        Link(tr("Licenses", "Licencias"), destination: URL(string: project + "/tree/main/licenses")!)
+                        Button(engine.copied ? tr("Copied", "Copiado") : tr("Copy Diagnostics", "Copiar diagnóstico")) { engine.copyDiagnostics() }
+                    }
+                    .buttonStyle(.glass)
+                    .controlSize(.large)
                 }
-                .buttonStyle(.glass)
-                .controlSize(.large)
+                .padding(.top, 14)
+                Text(tr("Free software (GPL 3.0). Not affiliated with Xiaomi.", "Software libre (GPL 3.0). Sin relación con Xiaomi.")).font(.caption).foregroundStyle(.secondary).padding(.top, 12)
             }
-            .padding(.top, 14)
-            Text(tr("Free software (GPL 3.0). Not affiliated with Xiaomi.", "Software libre (GPL 3.0). Sin relación con Xiaomi.")).font(.caption).foregroundStyle(.secondary).padding(.top, 12)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 60)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -294,6 +301,7 @@ final class WindowKeeper: NSObject, NSWindowDelegate {
         let w = NSWindow(contentViewController: host)
         w.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
         w.toolbarStyle = .unified
+        w.titlebarSeparatorStyle = .none // automatic, it comes and goes from page to page
         w.title = Engine.shared.page.title
         w.setContentSize(NSSize(width: 760, height: 580))
         w.isReleasedWhenClosed = false

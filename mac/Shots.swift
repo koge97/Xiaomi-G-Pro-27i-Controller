@@ -68,6 +68,11 @@ func takeShots() {
                 try? await Task.sleep(for: .seconds(0.4))
                 await shoot(WindowKeeper.shared.window, "\(page)" + end)
             }
+            for page in Page.allCases.reversed() where !dark {
+                e.page = page
+                try? await Task.sleep(for: .seconds(0.4))
+                await shoot(WindowKeeper.shared.window, "\(page)2", wait: 0.3)
+            }
             let w = WindowKeeper.shared.window, before = w.frame
             w.performZoom(nil)
             try? await Task.sleep(for: .seconds(0.5))
