@@ -7,6 +7,7 @@ What is inside the Xiaomi G Pro 27i (`P27QBA-RGPGL`, EDID `XMI27B2`, firmware 1.
 | [FIRMWARE.md](FIRMWARE.md) | Structure, boot, local dimming, HDR, overdrive, picture modes, EEPROM, EDID, back light and updates |
 | [PC-COMMANDS.md](PC-COMMANDS.md) | Commands the monitor accepts from the PC, and which ones must not be used |
 | [OSD-MENU.md](OSD-MENU.md) | Reconstructed menu and texts of features that do not appear in it |
+| [DUMPING.md](DUMPING.md) | How to read the flash of your own monitor, with the script and its risks |
 
 ## Main findings
 
@@ -21,7 +22,7 @@ What is inside the Xiaomi G Pro 27i (`P27QBA-RGPGL`, EDID `XMI27B2`, firmware 1.
 
 ## How it was done
 
-1. Dump of the monitor's own flash memory, read-only.
+1. Dump of the monitor's own flash memory, read-only (see [DUMPING.md](DUMPING.md)).
 2. Decompression of the main program (AEON R2 CPU) and analysis in Ghidra.
 3. Cross-check of the main tables against the binary.
 4. DDC/CI reads on the monitor to confirm whatever could be confirmed.

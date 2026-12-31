@@ -75,7 +75,7 @@ It has been tested on a single unit. Support for several monitors was only teste
 
 ## Firmware analysis
 
-This program started out of curiosity about the monitor's firmware. The findings are in [`docs/firmware`](docs/firmware/README.md): how local dimming works inside, the overdrive tables, the picture modes, the EEPROM map and the list of commands.
+This program started out of curiosity about the monitor's firmware. The findings are in [`docs/firmware`](docs/firmware/README.md): how local dimming works inside, the overdrive tables, the picture modes, the EEPROM map and the list of commands. There is also a [script to dump the flash of your own monitor](docs/firmware/DUMPING.md) from Linux; read the warnings first.
 
 ## Building
 
@@ -98,6 +98,7 @@ cargo build --release
 | `src/flyout.rs`, `src/shell.rs`, `src/hotkeys.rs` | Quick panel, Windows integration and shortcuts |
 | `src/lang.rs` | Language selection |
 | `ui/app.slint` | Interface |
+| `tools/xiaomi_dump.py` | Read-only flash dumper for Linux, separate from the app |
 
 ## Licence
 
