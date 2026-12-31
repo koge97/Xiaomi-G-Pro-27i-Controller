@@ -8,9 +8,7 @@ const en = {
     h1: ['Local dimming,', 'without reaching', 'behind the monitor.'],
     p: 'A small free app for the Xiaomi G Pro 27i. It puts local dimming, brightness, contrast, HDR and input next to your clock.',
     get: { win: 'Download for Windows', mac: 'Download for Mac', linux: 'Download for GNOME', any: 'Download' },
-    all: 'All downloads',
-    level: 'Local dimming on this page', levels: ['Off', 'Low', 'Medium', 'High'], zones: 'Show the zones',
-    hint: 'Move the light around. The picture is split into 1152 zones, like the monitor, and each one dims on its own. The glow is exaggerated so you can see it on any screen.',
+    all: 'All downloads', ring: 'Drawing of the back of the monitor, with its ring of light on', pick: 'Choose a system',
   },
   app: {
     h2: 'It looks like it came with your system',
@@ -19,7 +17,7 @@ const en = {
       name: 'Windows', tag: 'Windows 11', h3: 'In the tray, next to the volume',
       p: 'Click the icon and the panel slides out from behind the taskbar. Mica, acrylic, your accent colour and your light or dark theme come from Windows.',
       li: ['Two panel layouts: every control, or one brightness slider per monitor', 'Keyboard shortcuts that work over any program', 'Or let one click on the icon switch local dimming'],
-      alt: ['The app window over the Windows desktop', 'The quick panel above the taskbar', 'Keyboard shortcuts page'],
+      alt: ['The app window on Windows', 'The quick panel on Windows'],
     },
     mac: {
       name: 'macOS', tag: 'Apple Silicon, macOS 26 or later', h3: 'In the menu bar, in Liquid Glass',
@@ -31,8 +29,13 @@ const en = {
       name: 'Linux', tag: 'GNOME, experimental', h3: 'Inside Quick Settings',
       p: 'A GTK 4 and libadwaita window, plus an extension that adds brightness, contrast and dimming to the menu you already open for the volume.',
       li: ['Ubuntu 26.04 package; the extension covers GNOME 48 to 50', 'A command line version for any other distribution', 'So far tried only with a simulated monitor'],
-      alt: ['The GNOME app window', 'Brightness and dimming in Quick Settings', 'The dimming levels in Quick Settings'],
+      alt: ['The GNOME app window', 'The dimming levels in Quick Settings'],
     },
+  },
+  dim: {
+    h2: 'What each level does',
+    p: 'Behind the picture there are 1152 zones of light. With local dimming, the ones behind the dark parts go down, so black stays black next to something bright.',
+    s: [['Off', 'Every light stays on. Black looks grey.'], ['Low', 'A gentle change, with a wide halo.'], ['Medium', 'Darker blacks and a smaller halo.'], ['High', 'The deepest black, best for HDR.']], cap: 'Illustration of the effect, not a measurement.',
   },
   keep: {
     h2: 'The monitor forgets. The app remembers.',
@@ -69,7 +72,6 @@ const en = {
   },
   compat: {
     h2: 'Made for one monitor', p: 'It recognises the P27QBA‑RGPGL and ignores any other screen you have connected. This is what has been tried on real hardware, and what has not.',
-    ring: 'Drawing of the back of the monitor, with its ring of light',
     head: ['', 'Tested', 'Experimental'],
     rows: [['Monitor', 'Xiaomi G Pro 27i', 'Redmi G Pro 27'], ['System', 'Windows 11, macOS 27', 'Windows 10, macOS 26, Linux'], ['Graphics', 'NVIDIA, Apple M5', 'AMD, Intel, other Apple Silicon'], ['Several monitors', '', 'Only simulated']],
     note: 'Dimming needs firmware 1.0.0.7. With other versions, the rest of the controls still work.',
@@ -93,9 +95,7 @@ const es: typeof en = {
     h1: ['Local dimming,', 'sin buscar el botón', 'detrás del monitor.'],
     p: 'Una app pequeña y gratuita para el Xiaomi G Pro 27i. Pone el local dimming, el brillo, el contraste, el HDR y la entrada junto a tu reloj.',
     get: { win: 'Descargar para Windows', mac: 'Descargar para Mac', linux: 'Descargar para GNOME', any: 'Descargar' },
-    all: 'Todas las descargas',
-    level: 'Local dimming en esta página', levels: ['Off', 'Bajo', 'Medio', 'Alto'], zones: 'Ver las zonas',
-    hint: 'Mueve la luz. La imagen se divide en 1152 zonas, como en el monitor, y cada una se atenúa por su cuenta. El resplandor está exagerado para que se note en cualquier pantalla.',
+    all: 'Todas las descargas', ring: 'Dibujo de la parte trasera del monitor, con su anillo de luz encendido', pick: 'Elige un sistema',
   },
   app: {
     h2: 'Parece que venía con tu sistema',
@@ -104,7 +104,7 @@ const es: typeof en = {
       name: 'Windows', tag: 'Windows 11', h3: 'En la bandeja, junto al volumen',
       p: 'Haz clic en el icono y el panel sale desde detrás de la barra de tareas. Mica, acrílico, tu color de acento y tu tema claro u oscuro vienen de Windows.',
       li: ['Dos diseños de panel: todos los controles, o un brillo por monitor', 'Atajos de teclado que funcionan sobre cualquier programa', 'O deja que un clic en el icono cambie el local dimming'],
-      alt: ['La ventana de la app sobre el escritorio de Windows', 'El panel rápido sobre la barra de tareas', 'Página de atajos de teclado'],
+      alt: ['La ventana de la app en Windows', 'El panel rápido en Windows'],
     },
     mac: {
       name: 'macOS', tag: 'Apple Silicon, macOS 26 o posterior', h3: 'En la barra de menús, con Liquid Glass',
@@ -116,8 +116,13 @@ const es: typeof en = {
       name: 'Linux', tag: 'GNOME, experimental', h3: 'Dentro de los ajustes rápidos',
       p: 'Una ventana en GTK 4 y libadwaita, más una extensión que agrega brillo, contraste y local dimming al menú que ya abres para el volumen.',
       li: ['Paquete para Ubuntu 26.04; la extensión cubre GNOME 48 a 50', 'Una versión de consola para las demás distribuciones', 'Por ahora, probada solo con un monitor simulado'],
-      alt: ['La ventana de la app en GNOME', 'Brillo y local dimming en los ajustes rápidos', 'Los niveles de local dimming en los ajustes rápidos'],
+      alt: ['La ventana de la app en GNOME', 'Los niveles de local dimming en los ajustes rápidos'],
     },
+  },
+  dim: {
+    h2: 'Qué hace cada nivel',
+    p: 'Detrás de la imagen hay 1152 zonas de luz. Con el local dimming, las que están detrás de las partes oscuras se atenúan, y el negro sigue negro junto a algo brillante.',
+    s: [['Off', 'Todas las luces quedan encendidas. El negro se ve gris.'], ['Bajo', 'Un cambio suave, con un halo amplio.'], ['Medio', 'Negros más oscuros y un halo menor.'], ['Alto', 'El negro más profundo, ideal para HDR.']], cap: 'Ilustración del efecto, no una medición.',
   },
   keep: {
     h2: 'El monitor olvida. La app se acuerda.',
@@ -154,7 +159,6 @@ const es: typeof en = {
   },
   compat: {
     h2: 'Hecha para un solo monitor', p: 'Reconoce el P27QBA‑RGPGL e ignora cualquier otra pantalla que tengas conectada. Esto es lo que se probó en equipos reales, y lo que no.',
-    ring: 'Dibujo de la parte trasera del monitor, con su anillo de luz',
     head: ['', 'Probado', 'Experimental'],
     rows: [['Monitor', 'Xiaomi G Pro 27i', 'Redmi G Pro 27'], ['Sistema', 'Windows 11, macOS 27', 'Windows 10, macOS 26, Linux'], ['Gráfica', 'NVIDIA, Apple M5', 'AMD, Intel, otros Apple Silicon'], ['Varios monitores', '', 'Solo simulado']],
     note: 'El local dimming necesita el firmware 1.0.0.7. Con otras versiones, el resto de los controles funciona igual.',

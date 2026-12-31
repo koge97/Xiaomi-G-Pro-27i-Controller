@@ -1,0 +1,18 @@
+---
+// A small monitor showing how far the light spills at each level (0 off, 3 high)
+const { level, restore = false } = Astro.props as { level: number; restore?: boolean };
+const id = `h${level}${restore ? 'r' : ''}${Math.random().toString(36).slice(2, 7)}`;
+const grey = ['#4b4039', '#2a221d', '#15100d', '#050403'][level];
+const reach = [150, 112, 78, 50][level];
+---
+<svg class="mini" viewBox="0 0 320 232" aria-hidden="true">
+  <defs><radialGradient id={id}><stop offset="0" stop-color="#ff8a2b" stop-opacity=".85" /><stop offset=".35" stop-color="#ff7a1a" stop-opacity=".38" /><stop offset="1" stop-color="#ff7a1a" stop-opacity="0" /></radialGradient>
+  <clipPath id={id + 'c'}><path d="M8 8h304v168H8z" /></clipPath></defs>
+  <path d="M148 184h24v32h-24z" fill="#3a312a" /><path d="M150 212h20l72 11-4 7-78-9-78 9-4-7z" fill="#54483f" />
+  <rect width="320" height="190" rx="4" fill="#2c2520" />
+  <g clip-path={`url(#${id}c)`}>
+    <path d="M8 8h304v168H8z" fill={grey} />
+    {restore && <path class="was" d="M8 8h304v168H8z" fill="#4b4039" />}
+    <circle cx="160" cy="92" r={reach} fill={`url(#${id})`} /><circle cx="160" cy="92" r="21" fill="#fff1df" />
+  </g>
+</svg>
