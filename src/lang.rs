@@ -29,6 +29,10 @@ fn system_is_spanish() -> bool {
 
 #[cfg(not(windows))]
 fn system_is_spanish() -> bool {
+    #[cfg(target_os = "macos")]
+    if let Some(l) = os::language() {
+        return l.starts_with("es");
+    }
     let first = ["LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|v| std::env::var(v).ok().filter(|s| !s.is_empty()));
     first.is_some_and(|l| l.starts_with("es"))
 }

@@ -10,8 +10,11 @@ mod protocol;
 
 /// What each system does its own way.
 #[cfg_attr(windows, path = "win.rs")]
-#[cfg_attr(not(windows), path = "linux.rs")]
+#[cfg_attr(target_os = "macos", path = "mac.rs")]
+#[cfg_attr(all(unix, not(target_os = "macos")), path = "linux.rs")]
 mod os;
+#[cfg(unix)]
+mod unix;
 
 #[cfg(windows)]
 mod app;

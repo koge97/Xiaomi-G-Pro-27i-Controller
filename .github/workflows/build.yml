@@ -45,3 +45,15 @@ jobs:
         with:
           name: deb
           path: dist/*.deb
+  mac:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --target aarch64-apple-darwin && rustup default stable
+      - run: cargo test --locked --bins
+      - run: sh mac/build.sh
+      - run: ditto -c -k --keepParent "dist/Xiaomi G Pro 27i Controller.app" dist/mac.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: dist/mac.zip
