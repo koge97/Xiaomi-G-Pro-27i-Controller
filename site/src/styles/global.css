@@ -23,7 +23,8 @@ a { color: inherit; text-underline-offset: .22em; text-decoration-thickness: 1px
 .bar .wrap { display: flex; align-items: center; gap: 1.8rem; min-height: 64px; font-weight: 550; }
 .bar a { text-decoration: none; padding: .5rem 0; } .bar .brand { display: flex; align-items: center; gap: .65rem; margin-right: auto; font-weight: 660; }
 
-.flag { width: 30px; height: 20px; flex: none; border-radius: 3px; box-shadow: 0 0 0 1px rgb(255 255 255 / .22); transition: scale .2s; } .bar .lang { padding: 12px 6px; margin-right: -6px; } .lang:hover .flag { scale: 1.12; }
+.bar .lang { display: flex; gap: 0; padding: 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--band); font-size: .9rem; font-weight: 680; line-height: 1; color: var(--mute); transition: border-color .2s; } .bar .lang:hover { border-color: var(--glow); }
+.lang span { padding: .5rem .7rem; border-radius: 5px; } .lang .on { background: var(--glow); color: #021a1e; } .bar .sheet .lang { width: fit-content; margin-top: 1.1rem; padding: 3px; font-size: 1rem; border: 1px solid var(--line); } .sheet .lang span { padding: .8rem 1.3rem; }
 .menu { display: none; } .menu summary { display: grid; place-items: center; width: 48px; height: 48px; margin-right: -12px; cursor: pointer; list-style: none; } .menu summary::-webkit-details-marker { display: none; }
 .menu summary svg { width: 28px; } .menu path[class] { stroke: currentColor; stroke-width: 2; stroke-linecap: round; transform-origin: 12px 12px; transition: transform .25s, opacity .2s; }
 .menu[open] .l1 { transform: translateY(5px) rotate(45deg); } .menu[open] .l2 { opacity: 0; } .menu[open] .l3 { transform: translateY(-5px) rotate(-45deg); }

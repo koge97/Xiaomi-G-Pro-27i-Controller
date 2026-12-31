@@ -5,7 +5,6 @@ import { Image, getImage } from 'astro:assets';
 import { text, type Lang } from '../text';
 import { release as r, REPO } from '../release';
 import Rear from './Rear.astro';
-import Flag from './Flag.astro';
 import Mini from './Mini.astro';
 const { lang } = Astro.props as { lang: Lang };
 const t = text[lang];
@@ -53,12 +52,12 @@ const files = [['setup', 'win'], ['mac', 'mac'], ['deb', 'linux'], ['portable', 
     <nav class="bar"><div class="wrap">
       <a class="brand" href={lang === 'en' ? base : base + 'es/'}><img src={base + 'icon.png'} width="30" height="30" alt="" />G Pro 27i Controller</a>
       {links.map(([h, x]) => <a class="opt" href={h}>{x}</a>)}
-      <a class="opt lang" href={other} hreflang={to} lang={to} aria-label={t.nav.otherLabel} title={t.nav.other}><Flag to={to} /></a>
+      <a class="opt lang" href={other} hreflang={to} lang={to} aria-label={t.nav.otherLabel}>{['en', 'es'].map((l) => <span class={l === lang ? 'on' : ''}>{l.toUpperCase()}</span>)}</a>
       <details class="menu">
         <summary aria-label={t.nav.menu}><svg viewBox="0 0 24 24" aria-hidden="true"><path class="l1" d="M4 7h16" /><path class="l2" d="M4 12h16" /><path class="l3" d="M4 17h16" /></svg></summary>
         <div class="sheet">
           {links.map(([h, x]) => <a href={h}>{x}</a>)}
-          <a href={other} hreflang={to} lang={to}><Flag to={to} />{t.nav.other}</a>
+          <a class="lang" href={other} hreflang={to} lang={to} aria-label={t.nav.otherLabel}>{['en', 'es'].map((l) => <span class={l === lang ? 'on' : ''}>{l.toUpperCase()}</span>)}</a>
         </div>
       </details>
     </div></nav>
